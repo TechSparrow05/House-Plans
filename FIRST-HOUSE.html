@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Realistic 3D Duplex House — BMW &amp; Mercedes Parking, Open Doors, Western Baths &amp; 30 Palettes</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1324; font-family: 'Inter', system-ui, -apple-system, sans-serif; user-select: none; }
+  #viewport { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .glass { background: rgba(12, 19, 34, 0.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.13); }
+  .pill { transition: all 0.18s ease; }
+  .pill:hover { background: rgba(255, 255, 255, 0.16); }
+  .pill-active { background: #f59e0b !important; color: #0f172a !important; font-weight: 600; }
+  .tab-active { background: rgba(245, 158, 11, 0.24); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.50); }
+  input[type=range] { accent-color: #f59e0b; }
+  .thin-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+  .thin-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); border-radius: 99px; }
+  .thin-scroll::-webkit-scrollbar-thumb { background: rgba(245,158,11,0.45); border-radius: 99px; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+</style>
+</head>
+<body class="text-slate-100">
+  <div id="viewport"></div>
+
+  <!-- Top Bar -->
+  <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+    <div class="glass rounded-xl px-3.5 py-2.5 pointer-events-auto shadow-xl max-w-md">
+      <div class="flex items-center gap-2.5">
+        <div class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></div>
+        <span id="areaBadge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30">Area 1 / 13 &bull; Exterior</span>
+        <span id="statusLabel" class="text-[11px] text-slate-300 truncate">Auto One-by-One Tour</span>
+      </div>
+      <div id="areaTitle" class="text-sm sm:text-base font-bold tracking-tight mt-1 leading-snug text-white">Front Elevation &amp; Luxury Facade</div>
+      <div id="areaDesc" class="text-[11px] text-slate-300 mt-0.5 leading-snug">Aligned travertine &amp; bronze duplex with BMW M5 &amp; Mercedes-Benz inside the covered parking bay.</div>
+      <div class="w-full h-1 bg-white/10 rounded-full overflow-hidden mt-2">
+        <div id="areaProgress" class="h-full bg-amber-400 transition-all duration-100" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <div class="glass rounded-xl p-1 flex items-center gap-1 shadow-lg">
+        <button id="btnDay" class="pill px-2 py-1 rounded-lg text-xs">Day</button>
+        <button id="btnEvening" class="pill pill-active px-2 py-1 rounded-lg text-xs">Evening</button>
+        <button id="btnNight" class="pill px-2 py-1 rounded-lg text-xs">Night</button>
+      </div>
+      <div class="glass rounded-xl p-1 flex items-center gap-1 shadow-lg">
+        <button data-floor="all" class="floor-btn pill pill-active px-2 py-1 rounded-lg text-xs">Full</button>
+        <button data-floor="ground" class="floor-btn pill px-2 py-1 rounded-lg text-xs">Ground</button>
+        <button data-floor="first" class="floor-btn pill px-2 py-1 rounded-lg text-xs">1st Fl</button>
+        <button id="btnCutaway" class="pill px-2 py-1 rounded-lg text-xs" title="Hide roof slab">Roof Off</button>
+      </div>
+      <button id="btnDoors" class="glass pill pill-active px-2.5 py-1.5 rounded-xl text-xs font-semibold shadow-lg" title="Open or close all 9 interior &amp; entry doors">Doors: Open</button>
+      <button id="btnTogglePaint" class="glass pill px-2.5 py-1.5 rounded-xl text-xs font-semibold shadow-lg text-amber-300">30 Colors</button>
+    </div>
+  </div>
+
+  <!-- Right Floating Exterior & Interior 30-Color Studio -->
+  <div id="paintPanel" class="fixed top-20 right-3 z-20 glass rounded-xl p-2.5 w-56 shadow-2xl max-h-[64vh] flex flex-col gap-2">
+    <div class="flex items-center justify-between px-0.5">
+      <span class="text-[10px] uppercase tracking-wider text-slate-300 font-bold">30 Luxury Palettes</span>
+      <span id="paintTargetLabel" class="text-[10px] text-amber-300 font-medium">Both</span>
+    </div>
+    <div class="grid grid-cols-3 gap-1 bg-slate-900/60 p-1 rounded-lg">
+      <button data-scope="both" class="scope-btn tab-active py-1 rounded-md text-[10px] font-semibold">Both</button>
+      <button data-scope="exterior" class="scope-btn py-1 rounded-md text-[10px] text-slate-300 hover:text-white">Exterior</button>
+      <button data-scope="interior" class="scope-btn py-1 rounded-md text-[10px] text-slate-300 hover:text-white">Interior</button>
+    </div>
+    <div class="flex flex-col gap-1 overflow-y-auto thin-scroll pr-1">
+      <button data-theme="TRAVERTINE_CHAMPAGNE" class="theme-btn pill pill-active flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#ede5d8 50%,#2d2622 50%)"></span><span class="truncate">1. Travertine Brass</span></button>
+      <button data-theme="TERRACOTTA_CREAM" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f2e8d6 50%,#a35238 50%)"></span><span class="truncate">2. Terracotta Cream</span></button>
+      <button data-theme="ROYAL_NAVY_WHITE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f7f7fa 50%,#1c2e4d 50%)"></span><span class="truncate">3. Royal Navy White</span></button>
+      <button data-theme="OLIVE_SANDSTONE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#efeadd 50%,#3d4f38 50%)"></span><span class="truncate">4. Olive Sandstone</span></button>
+      <button data-theme="CHAMPAGNE_MOCHA" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f4efe8 50%,#523d30 50%)"></span><span class="truncate">5. Champagne Mocha</span></button>
+      <button data-theme="CHARCOAL_TEAK" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f7f7f7 50%,#2e3036 50%)"></span><span class="truncate">6. Charcoal Teak</span></button>
+      <button data-theme="COASTAL_SANTORINI" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f7fafc 50%,#296bad 50%)"></span><span class="truncate">7. Santorini Blue</span></button>
+      <button data-theme="EMERALD_MARBLE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f2f2ed 50%,#194d3d 50%)"></span><span class="truncate">8. Emerald Brass</span></button>
+      <button data-theme="BLUSH_TRAVERTINE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f5ede6 50%,#ad706b 50%)"></span><span class="truncate">9. Blush Travertine</span></button>
+      <button data-theme="MIDNIGHT_COPPER" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#242936 50%,#cc7547 50%)"></span><span class="truncate">10. Midnight Copper</span></button>
+      <button data-theme="SCANDI_SAGE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f7f7f2 50%,#7a947a 50%)"></span><span class="truncate">11. Scandi Sage</span></button>
+      <button data-theme="OBSIDIAN_GOLD" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#1d1f24 50%,#d4af37 50%)"></span><span class="truncate">12. Obsidian Gold</span></button>
+      <button data-theme="TUSCAN_SIENNA" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f5ebd8 50%,#9c4a2d 50%)"></span><span class="truncate">13. Tuscan Sienna</span></button>
+      <button data-theme="MILAN_GREIGE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#eae6df 50%,#6e655c 50%)"></span><span class="truncate">14. Milan Greige</span></button>
+      <button data-theme="KYOTO_WALNUT" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f2ede4 50%,#4a3525 50%)"></span><span class="truncate">15. Kyoto Walnut</span></button>
+      <button data-theme="DUBAI_SAND_GOLD" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f7f1e3 50%,#b89552 50%)"></span><span class="truncate">16. Dubai Sand Gold</span></button>
+      <button data-theme="PARISIAN_PEARL" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f8f7f5 50%,#5a6370 50%)"></span><span class="truncate">17. Parisian Pearl</span></button>
+      <button data-theme="VENETIAN_BURGUNDY" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f4ece6 50%,#66242b 50%)"></span><span class="truncate">18. Venetian Burgundy</span></button>
+      <button data-theme="NORDIC_SLATE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f0f3f5 50%,#384654 50%)"></span><span class="truncate">19. Nordic Slate</span></button>
+      <button data-theme="MALIBU_DRIFTWOOD" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#faf6f0 50%,#9c856b 50%)"></span><span class="truncate">20. Malibu Driftwood</span></button>
+      <button data-theme="FOREST_PINE_IVORY" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f5f3ec 50%,#1f3d2b 50%)"></span><span class="truncate">21. Forest Pine</span></button>
+      <button data-theme="AMALFI_CITRUS" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#faf5e8 50%,#c28738 50%)"></span><span class="truncate">22. Amalfi Limestone</span></button>
+      <button data-theme="PETROL_TEAL_STONE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f2f4f5 50%,#1c4a54 50%)"></span><span class="truncate">23. Petrol Teal</span></button>
+      <button data-theme="GRAPHITE_CONCRETE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#d8dadf 50%,#26282e 50%)"></span><span class="truncate">24. Graphite Brutalist</span></button>
+      <button data-theme="ESPRESSO_CREAM" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f6f0e8 50%,#382419 50%)"></span><span class="truncate">25. Espresso Velvet</span></button>
+      <button data-theme="SAHARA_OCHRE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f6efe2 50%,#a86f32 50%)"></span><span class="truncate">26. Sahara Ochre</span></button>
+      <button data-theme="PLUM_CASHMERE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f5f0f2 50%,#4f2d42 50%)"></span><span class="truncate">27. Plum Cashmere</span></button>
+      <button data-theme="OCEAN_COBALT" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f5f8fc 50%,#1c3d7a 50%)"></span><span class="truncate">28. Ocean Cobalt</span></button>
+      <button data-theme="BRONZE_LIMESTONE" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#f0ebe1 50%,#5c4632 50%)"></span><span class="truncate">29. Bronze Limestone</span></button>
+      <button data-theme="ALABASTER_ONYX" class="theme-btn pill flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-left"><span class="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" style="background:linear-gradient(135deg,#fcfcfb 50%,#141416 50%)"></span><span class="truncate">30. Alabaster Onyx</span></button>
+    </div>
+  </div>
+
+  <!-- Bottom Controls: 13 Areas + One-by-One Tour -->
+  <div class="fixed bottom-3 left-3 right-3 z-20 flex flex-col gap-1.5 items-center pointer-events-none">
+    <div id="areaButtons" class="glass rounded-xl p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar pointer-events-auto shadow-lg max-w-full">
+      <button data-area="0" class="cam-btn pill pill-active px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">1. Exterior</button>
+      <button data-area="1" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">2. BMW &amp; Benz Bay</button>
+      <button data-area="2" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">3. Foyer</button>
+      <button data-area="3" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">4. Living</button>
+      <button data-area="4" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">5. Kitchen</button>
+      <button data-area="5" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">6. Guest Suite</button>
+      <button data-area="6" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">7. Western Bath</button>
+      <button data-area="7" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">8. Stairs 1F</button>
+      <button data-area="8" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">9. Lounge</button>
+      <button data-area="9" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">10. Balcony</button>
+      <button data-area="10" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">11. Master &amp; Bath</button>
+      <button data-area="11" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">12. Kids &amp; Stairs</button>
+      <button data-area="12" class="cam-btn pill px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap">13. Terrace</button>
+    </div>
+
+    <div class="glass rounded-xl px-3 py-1.5 flex items-center gap-2 w-full max-w-2xl pointer-events-auto shadow-lg">
+      <button id="btnPrevArea" class="pill px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0" title="Previous Area">&lsaquo; Prev</button>
+      <button id="btnPlay" class="pill pill-active px-3 py-1 rounded-lg text-xs font-semibold shrink-0">Pause Tour</button>
+      <button id="btnNextArea" class="pill px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0" title="Next Area">Next &rsaquo;</button>
+      <input id="tourSlider" type="range" min="0" max="1299" value="0" class="w-full h-1.5 cursor-pointer" />
+      <span id="frameText" class="text-[11px] font-mono text-slate-300 shrink-0 w-14 text-right">1 / 13</span>
+    </div>
+  </div>
+
+<script>
+const HOUSE_DATA = {"mats":{"Real_Lawn":[0.11,0.34,0.1,0.92,0.0,1.0,0,0,0,0],"Real_Asphalt":[0.09,0.09,0.1,0.84,0.0,1.0,0,0,0,0],"Concrete_Paver":[0.42,0.43,0.45,0.62,0.0,1.0,0,0,0,0],"Main_Wall_Paint":[0.93,0.9,0.85,0.74,0.0,1.0,0,0,0,0],"Paver_Joint":[0.22,0.23,0.24,0.85,0.0,1.0,0,0,0,0],"Porch_Paver":[0.4,0.37,0.34,0.46,0.0,1.0,0,0,0,0],"Facade_Cladding":[0.18,0.15,0.14,0.56,0.0,1.0,0,0,0,0],"Light_Wood":[0.66,0.51,0.36,0.36,0.0,1.0,0,0,0,0],"Stone_Trim":[0.81,0.75,0.67,0.62,0.0,1.0,0,0,0,0],"Lamp_Warm":[1.0,0.86,0.64,0.25,0.0,1.0,1.0,0.86,0.64,1.25],"Window_Frame":[0.09,0.08,0.07,0.28,0.88,1.0,0,0,0,0],"Primary_Wood":[0.42,0.27,0.16,0.32,0.0,1.0,0,0,0,0],"Brushed_Chrome":[0.78,0.79,0.81,0.18,1.0,1.0,0,0,0,0],"Matte_Carbon":[0.03,0.03,0.035,0.36,0.0,1.0,0,0,0,0],"LED_Warm_3000K":[1.0,0.84,0.58,0.2,0.0,1.0,1.0,0.84,0.58,1.69],"Soil":[0.15,0.1,0.07,0.95,0.0,1.0,0,0,0,0],"Foliage_Fresh":[0.14,0.38,0.11,0.54,0.0,1.0,0,0,0,0],"Foliage_Deep":[0.06,0.26,0.08,0.58,0.0,1.0,0,0,0,0],"Statuario_Marble":[0.96,0.96,0.95,0.07,0.0,1.0,0,0,0,0],"Arch_Glass":[0.84,0.92,0.96,0.04,0.0,0.2,0,0,0,0],"Accent_Metal":[0.88,0.74,0.44,0.22,0.96,1.0,0,0,0,0],"Warm_Limestone":[0.86,0.84,0.8,0.16,0.0,1.0,0,0,0,0],"Spa_Marble_Tile":[0.93,0.93,0.92,0.09,0.0,1.0,0,0,0,0],"Car_Gunmetal":[0.18,0.2,0.23,0.14,0.92,1.0,0,0,0,0],"Lamp_Cool":[0.86,0.93,1.0,0.25,0.0,1.0,0.86,0.93,1.0,1.25],"Car_Tail":[0.95,0.14,0.1,0.2,0.0,1.0,0.95,0.14,0.1,0.62],"Car_PearlWhite":[0.94,0.94,0.95,0.14,0.45,1.0,0,0,0,0],"Ceiling_Matte":[0.97,0.97,0.96,0.85,0.0,1.0,0,0,0,0],"Accent_Living":[0.38,0.32,0.28,0.64,0.0,1.0,0,0,0,0],"Dark_Wood":[0.16,0.11,0.08,0.34,0.0,1.0,0,0,0,0],"Linen_Oatmeal":[0.84,0.81,0.76,0.86,0.0,1.0,0,0,0,0],"Pearl_Cotton":[0.95,0.95,0.94,0.84,0.0,1.0,0,0,0,0],"Accent_Fabric":[0.52,0.33,0.25,0.78,0.0,1.0,0,0,0,0],"Velvet_Graphite":[0.2,0.22,0.25,0.78,0.0,1.0,0,0,0,0],"Pietra_Grey":[0.16,0.16,0.17,0.08,0.0,1.0,0,0,0,0],"Accent_Master":[0.18,0.27,0.25,0.62,0.0,1.0,0,0,0,0],"Textured_Rug":[0.76,0.75,0.73,0.94,0.0,1.0,0,0,0,0],"Mirror":[0.9,0.92,0.94,0.01,1.0,1.0,0,0,0,0],"Art_Noir_Gold":[0.78,0.64,0.38,0.48,0.0,1.0,0,0,0,0],"Accent_Guest":[0.58,0.51,0.44,0.66,0.0,1.0,0,0,0,0],"Art_Teal_Mist":[0.28,0.44,0.46,0.48,0.0,1.0,0,0,0,0],"Art_Navy_Rust":[0.64,0.34,0.24,0.48,0.0,1.0,0,0,0,0],"Accent_Kids":[0.34,0.44,0.48,0.64,0.0,1.0,0,0,0,0],"Water_Tank":[0.05,0.05,0.06,0.45,0.0,1.0,0,0,0,0]},"objs":[[0,"Real_Lawn",7.0,12.0,-0.2,7.5,12.5,0.2],[0,"Real_Asphalt",7.0,-5.75,-0.21,19.0,3.75,0.19],[0,"Concrete_Paver",7.0,-1.25,-0.2,19.0,0.75,0.2],[0,"Main_Wall_Paint",-9.4,-5.95,-0.01,0.6,0.05,0.01],[0,"Main_Wall_Paint",-6.2,-5.95,-0.01,0.6,0.05,0.01],[0,"Main_Wall_Paint",-3.0,-5.95,-0.01,0.6,0.05,0.01],[0,"Main_Wall_Paint",0.2,-5.95,-0.01,0.6,0.05,0.01],[0,"Main_Wall_Paint",3.4,-5.95,-0.01,0.6,0.05,0.01],[0,"Main_Wall_Paint",6.6,-5.95,-0.01,0.6,0.05,0.01],[0,"Main_Wall_Paint",9.8,-5.95,-0.01,0.6,0.05,0.01],[0,"Main_Wall_Paint",13.0,-5.95,-0.01,0.6,0.05,0.01],[0,"Concrete_Paver",4.35,3.15,-0.19,3.35,3.15,0.21],[0,"Paver_Joint",4.35,0.76,0.022,3.35,0.01,0.003],[0,"Paver_Joint",4.35,1.51,0.022,3.35,0.01,0.003],[0,"Paver_Joint",4.35,2.26,0.022,3.35,0.01,0.003],[0,"Paver_Joint",4.35,3.01,0.022,3.35,0.01,0.003],[0,"Paver_Joint",4.35,3.76,0.022,3.35,0.01,0.003],[0,"Paver_Joint",4.35,4.51,0.022,3.35,0.01,0.003],[0,"Paver_Joint",4.35,5.26,0.022,3.35,0.01,0.003],[0,"Paver_Joint",4.35,6.01,0.022,3.35,0.01,0.003],[0,"Paver_Joint",2.11,3.0,0.022,0.01,3.0,0.003],[0,"Paver_Joint",3.21,3.0,0.022,0.01,3.0,0.003],[0,"Paver_Joint",4.31,3.0,0.022,0.01,3.0,0.003],[0,"Paver_Joint",5.41,3.0,0.022,0.01,3.0,0.003],[0,"Paver_Joint",6.51,3.0,0.022,0.01,3.0,0.003],[0,"Porch_Paver",9.8,1.2,-0.185,0.6,1.2,0.215],[0,"Paver_Joint",9.8,0.408,0.033,0.6,0.008,0.003],[0,"Paver_Joint",9.8,0.808,0.033,0.6,0.008,0.003],[0,"Paver_Joint",9.8,1.208,0.033,0.6,0.007,0.003],[0,"Paver_Joint",9.8,1.607,0.033,0.6,0.007,0.003],[0,"Porch_Paver",5.25,22.0,-0.18,3.75,1.3,0.22],[0,"Paver_Joint",5.25,21.107,0.042,3.75,0.008,0.002],[0,"Paver_Joint",5.25,21.508,0.042,3.75,0.008,0.002],[0,"Paver_Joint",5.25,21.907,0.042,3.75,0.008,0.002],[0,"Paver_Joint",5.25,22.308,0.042,3.75,0.008,0.002],[0,"Paver_Joint",5.25,22.707,0.042,3.75,0.008,0.002],[0,"Paver_Joint",5.25,23.108,0.042,3.75,0.008,0.002],[0,"Porch_Paver",0.75,13.25,-0.185,0.5,7.25,0.215],[0,"Porch_Paver",13.25,13.25,-0.185,0.5,7.25,0.215],[0,"Main_Wall_Paint",0.5,0.0,0.775,0.5,0.115,0.775],[0,"Facade_Cladding",0.5,0.0,1.585,0.5,0.165,0.035],[0,"Main_Wall_Paint",7.35,0.0,0.775,1.85,0.115,0.775],[0,"Facade_Cladding",7.35,0.0,1.585,1.85,0.165,0.035],[0,"Main_Wall_Paint",12.2,0.0,0.775,1.8,0.115,0.775],[0,"Facade_Cladding",12.2,0.0,1.585,1.8,0.165,0.035],[0,"Main_Wall_Paint",3.2,24.0,0.95,3.2,0.115,0.95],[0,"Facade_Cladding",3.2,24.0,1.935,3.2,0.165,0.035],[0,"Main_Wall_Paint",10.8,24.0,0.95,3.2,0.115,0.95],[0,"Facade_Cladding",10.8,24.0,1.935,3.2,0.165,0.035],[0,"Main_Wall_Paint",0.0,12.0,0.95,0.115,12.0,0.95],[0,"Facade_Cladding",0.0,12.0,1.935,0.165,12.0,0.035],[0,"Main_Wall_Paint",14.0,12.0,0.95,0.115,12.0,0.95],[0,"Facade_Cladding",14.0,12.0,1.935,0.165,12.0,0.035],[0,"Facade_Cladding",7.35,-0.143,0.775,1.25,0.028,0.655],[0,"Facade_Cladding",12.2,-0.143,0.775,1.3,0.028,0.655],[0,"Facade_Cladding",0.5,-0.143,0.775,0.25,0.028,0.655],[0,"Light_Wood",6.17,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",6.57,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",6.97,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",7.37,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",7.77,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",8.17,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",10.97,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",11.37,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",11.77,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",12.17,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",12.57,-0.185,0.775,0.02,0.015,0.525],[0,"Light_Wood",12.97,-0.185,0.775,0.02,0.015,0.525],[0,"Facade_Cladding",-0.117,4.6,0.925,0.002,1.1,0.825],[0,"Facade_Cladding",-0.117,10.1,0.925,0.002,1.1,0.825],[0,"Facade_Cladding",-0.117,15.6,0.925,0.002,1.1,0.825],[0,"Facade_Cladding",-0.117,21.1,0.925,0.002,1.1,0.825],[0,"Facade_Cladding",14.117,4.6,0.925,0.002,1.1,0.825],[0,"Facade_Cladding",14.117,10.1,0.925,0.002,1.1,0.825],[0,"Facade_Cladding",14.117,15.6,0.925,0.002,1.1,0.825],[0,"Facade_Cladding",14.117,21.1,0.925,0.002,1.1,0.825],[0,"Main_Wall_Paint",0.8,0.0,1.1,0.225,0.225,1.1],[0,"Stone_Trim",0.8,0.0,0.125,0.255,0.255,0.125],[0,"Facade_Cladding",0.8,0.0,2.24,0.285,0.285,0.04],[0,"Lamp_Warm",0.8,0.0,2.44,0.12,0.12,0.16],[0,"Facade_Cladding",0.8,0.0,2.62,0.16,0.16,0.02],[0,"Main_Wall_Paint",5.7,0.0,1.1,0.225,0.225,1.1],[0,"Stone_Trim",5.7,0.0,0.125,0.255,0.255,0.125],[0,"Facade_Cladding",5.7,0.0,2.24,0.285,0.285,0.04],[0,"Lamp_Warm",5.7,0.0,2.44,0.12,0.12,0.16],[0,"Facade_Cladding",5.7,0.0,2.62,0.16,0.16,0.02],[0,"Main_Wall_Paint",9.0,0.0,1.1,0.225,0.225,1.1],[0,"Stone_Trim",9.0,0.0,0.125,0.255,0.255,0.125],[0,"Facade_Cladding",9.0,0.0,2.24,0.285,0.285,0.04],[0,"Lamp_Warm",9.0,0.0,2.44,0.12,0.12,0.16],[0,"Facade_Cladding",9.0,0.0,2.62,0.16,0.16,0.02],[0,"Main_Wall_Paint",10.6,0.0,1.1,0.225,0.225,1.1],[0,"Stone_Trim",10.6,0.0,0.125,0.255,0.255,0.125],[0,"Facade_Cladding",10.6,0.0,2.24,0.285,0.285,0.04],[0,"Lamp_Warm",10.6,0.0,2.44,0.12,0.12,0.16],[0,"Facade_Cladding",10.6,0.0,2.62,0.16,0.16,0.02],[0,"Window_Frame",2.125,-0.12,0.155,1.125,0.06,0.035],[0,"Window_Frame",2.125,-0.12,1.815,1.125,0.06,0.035],[0,"Window_Frame",2.125,-0.12,1.01,1.125,0.06,0.025],[0,"Window_Frame",1.035,-0.12,0.985,0.035,0.06,0.865],[0,"Window_Frame",3.215,-0.12,0.985,0.035,0.06,0.865],[0,"Primary_Wood",1.14,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",1.28,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",1.42,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",1.56,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",1.7,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",1.84,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",1.98,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",2.12,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",2.26,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",2.4,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",2.54,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",2.68,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",2.82,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",2.96,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",3.1,-0.12,0.985,0.04,0.03,0.795],[0,"Window_Frame",4.375,-0.12,0.155,1.125,0.06,0.035],[0,"Window_Frame",4.375,-0.12,1.815,1.125,0.06,0.035],[0,"Window_Frame",4.375,-0.12,1.01,1.125,0.06,0.025],[0,"Window_Frame",3.285,-0.12,0.985,0.035,0.06,0.865],[0,"Window_Frame",5.465,-0.12,0.985,0.035,0.06,0.865],[0,"Primary_Wood",3.39,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",3.53,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",3.67,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",3.81,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",3.95,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",4.09,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",4.23,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",4.37,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",4.51,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",4.65,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",4.79,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",4.93,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",5.07,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",5.21,-0.12,0.985,0.04,0.03,0.795],[0,"Primary_Wood",5.35,-0.12,0.985,0.04,0.03,0.795],[0,"Window_Frame",9.8,-0.06,0.155,0.6,0.06,0.035],[0,"Window_Frame",9.8,-0.06,1.815,0.6,0.06,0.035],[0,"Window_Frame",9.8,-0.06,1.01,0.6,0.06,0.025],[0,"Window_Frame",9.235,-0.06,0.985,0.035,0.06,0.865],[0,"Window_Frame",10.365,-0.06,0.985,0.035,0.06,0.865],[0,"Primary_Wood",9.34,-0.06,0.985,0.04,0.03,0.795],[0,"Primary_Wood",9.48,-0.06,0.985,0.04,0.03,0.795],[0,"Primary_Wood",9.62,-0.06,0.985,0.04,0.03,0.795],[0,"Primary_Wood",9.76,-0.06,0.985,0.04,0.03,0.795],[0,"Primary_Wood",9.9,-0.06,0.985,0.04,0.03,0.795],[0,"Primary_Wood",10.04,-0.06,0.985,0.04,0.03,0.795],[0,"Primary_Wood",10.18,-0.06,0.985,0.04,0.03,0.795],[0,"Brushed_Chrome",3.3,-0.15,0.02,2.7,0.05,0.02],[0,"Matte_Carbon",10.7,-0.17,1.45,0.08,0.05,0.15],[0,"Window_Frame",8.35,-0.185,1.175,0.25,0.015,0.125],[0,"Lamp_Warm",8.35,-0.205,1.175,0.22,0.005,0.095],[0,"LED_Warm_3000K",7.35,-0.155,1.535,1.3,0.025,0.015],[0,"LED_Warm_3000K",12.2,-0.155,1.535,1.35,0.025,0.015],[0,"Main_Wall_Paint",6.35,24.0,1.1,0.2,0.2,1.1],[0,"Stone_Trim",6.35,24.0,0.125,0.23,0.23,0.125],[0,"Facade_Cladding",6.35,24.0,2.24,0.26,0.26,0.04],[0,"Lamp_Warm",6.35,24.0,2.44,0.12,0.12,0.16],[0,"Facade_Cladding",6.35,24.0,2.62,0.16,0.16,0.02],[0,"Main_Wall_Paint",7.65,24.0,1.1,0.2,0.2,1.1],[0,"Stone_Trim",7.65,24.0,0.125,0.23,0.23,0.125],[0,"Facade_Cladding",7.65,24.0,2.24,0.26,0.26,0.04],[0,"Lamp_Warm",7.65,24.0,2.44,0.12,0.12,0.16],[0,"Facade_Cladding",7.65,24.0,2.62,0.16,0.16,0.02],[0,"Window_Frame",7.0,23.94,0.155,0.6,0.06,0.035],[0,"Window_Frame",7.0,23.94,1.865,0.6,0.06,0.035],[0,"Window_Frame",7.0,23.94,1.035,0.6,0.06,0.025],[0,"Window_Frame",6.435,23.94,1.01,0.035,0.06,0.89],[0,"Window_Frame",7.565,23.94,1.01,0.035,0.06,0.89],[0,"Primary_Wood",6.54,23.94,1.01,0.04,0.03,0.82],[0,"Primary_Wood",6.68,23.94,1.01,0.04,0.03,0.82],[0,"Primary_Wood",6.82,23.94,1.01,0.04,0.03,0.82],[0,"Primary_Wood",6.96,23.94,1.01,0.04,0.03,0.82],[0,"Primary_Wood",7.1,23.94,1.01,0.04,0.03,0.82],[0,"Primary_Wood",7.24,23.94,1.01,0.04,0.03,0.82],[0,"Primary_Wood",7.38,23.94,1.01,0.04,0.03,0.82],[0,"Main_Wall_Paint",0.65,14.0,0.175,0.35,6.0,0.175],[0,"Stone_Trim",0.65,14.0,0.035,0.37,6.02,0.035],[0,"Facade_Cladding",0.65,14.0,0.33,0.375,6.025,0.03],[0,"Window_Frame",0.65,14.0,0.297,0.378,6.028,0.008],[0,"Soil",0.65,14.0,0.36,0.31,5.96,0.01],[2,"Foliage_Fresh",0.65,8.25,0.479,0.264,0.264,0.159],[2,"Foliage_Deep",0.629,8.232,0.572,0.164,0.164,0.129],[2,"Foliage_Deep",0.65,9.688,0.508,0.33,0.33,0.196],[2,"Foliage_Fresh",0.674,9.706,0.624,0.205,0.205,0.158],[2,"Foliage_Fresh",0.65,11.125,0.538,0.308,0.308,0.233],[2,"Foliage_Deep",0.629,11.143,0.675,0.191,0.191,0.188],[2,"Foliage_Deep",0.65,12.562,0.494,0.286,0.286,0.177],[2,"Foliage_Fresh",0.674,12.544,0.598,0.177,0.177,0.144],[2,"Foliage_Fresh",0.65,14.0,0.523,0.264,0.264,0.214],[2,"Foliage_Deep",0.629,14.018,0.649,0.164,0.164,0.173],[2,"Foliage_Deep",0.65,15.438,0.479,0.33,0.33,0.159],[2,"Foliage_Fresh",0.674,15.456,0.572,0.205,0.205,0.129],[2,"Foliage_Fresh",0.65,16.875,0.508,0.308,0.308,0.196],[2,"Foliage_Deep",0.629,16.857,0.624,0.191,0.191,0.158],[2,"Foliage_Deep",0.65,18.312,0.538,0.286,0.286,0.233],[2,"Foliage_Fresh",0.674,18.331,0.675,0.177,0.177,0.188],[2,"Foliage_Fresh",0.65,19.75,0.494,0.264,0.264,0.177],[2,"Foliage_Deep",0.629,19.768,0.598,0.164,0.164,0.144],[0,"Main_Wall_Paint",13.35,14.0,0.175,0.35,6.0,0.175],[0,"Stone_Trim",13.35,14.0,0.035,0.37,6.02,0.035],[0,"Facade_Cladding",13.35,14.0,0.33,0.375,6.025,0.03],[0,"Window_Frame",13.35,14.0,0.297,0.378,6.028,0.008],[0,"Soil",13.35,14.0,0.36,0.31,5.96,0.01],[2,"Foliage_Fresh",13.35,8.25,0.479,0.264,0.264,0.159],[2,"Foliage_Deep",13.329,8.232,0.572,0.164,0.164,0.129],[2,"Foliage_Deep",13.35,9.688,0.508,0.33,0.33,0.196],[2,"Foliage_Fresh",13.374,9.706,0.624,0.205,0.205,0.158],[2,"Foliage_Fresh",13.35,11.125,0.538,0.308,0.308,0.233],[2,"Foliage_Deep",13.329,11.143,0.675,0.191,0.191,0.188],[2,"Foliage_Deep",13.35,12.562,0.494,0.286,0.286,0.177],[2,"Foliage_Fresh",13.374,12.544,0.598,0.177,0.177,0.144],[2,"Foliage_Fresh",13.35,14.0,0.523,0.264,0.264,0.214],[2,"Foliage_Deep",13.329,14.018,0.649,0.164,0.164,0.173],[2,"Foliage_Deep",13.35,15.438,0.479,0.33,0.33,0.159],[2,"Foliage_Fresh",13.374,15.456,0.572,0.205,0.205,0.129],[2,"Foliage_Fresh",13.35,16.875,0.508,0.308,0.308,0.196],[2,"Foliage_Deep",13.329,16.857,0.624,0.191,0.191,0.158],[2,"Foliage_Deep",13.35,18.312,0.538,0.286,0.286,0.233],[2,"Foliage_Fresh",13.374,18.331,0.675,0.177,0.177,0.188],[2,"Foliage_Fresh",13.35,19.75,0.494,0.264,0.264,0.177],[2,"Foliage_Deep",13.329,19.768,0.598,0.164,0.164,0.144],[0,"Main_Wall_Paint",7.35,0.6,0.225,1.35,0.3,0.225],[0,"Stone_Trim",7.35,0.6,0.035,1.37,0.32,0.035],[0,"Facade_Cladding",7.35,0.6,0.43,1.375,0.325,0.03],[0,"Window_Frame",7.35,0.6,0.398,1.378,0.328,0.008],[0,"Soil",7.35,0.6,0.46,1.31,0.26,0.01],[2,"Foliage_Fresh",6.25,0.6,0.57,0.246,0.246,0.149],[2,"Foliage_Deep",6.23,0.583,0.657,0.153,0.153,0.12],[2,"Foliage_Deep",6.983,0.6,0.598,0.308,0.308,0.183],[2,"Foliage_Fresh",7.006,0.617,0.705,0.191,0.191,0.148],[2,"Foliage_Fresh",7.717,0.6,0.626,0.287,0.287,0.217],[2,"Foliage_Deep",7.697,0.617,0.753,0.178,0.178,0.176],[2,"Foliage_Deep",8.45,0.6,0.584,0.267,0.267,0.166],[2,"Foliage_Fresh",8.472,0.583,0.681,0.165,0.165,0.134],[0,"Main_Wall_Paint",12.2,0.6,0.225,1.4,0.3,0.225],[0,"Stone_Trim",12.2,0.6,0.035,1.42,0.32,0.035],[0,"Facade_Cladding",12.2,0.6,0.43,1.425,0.325,0.03],[0,"Window_Frame",12.2,0.6,0.398,1.428,0.328,0.008],[0,"Soil",12.2,0.6,0.46,1.36,0.26,0.01],[2,"Foliage_Fresh",11.05,0.6,0.57,0.246,0.246,0.149],[2,"Foliage_Deep",11.03,0.583,0.657,0.153,0.153,0.12],[2,"Foliage_Deep",11.625,0.6,0.598,0.308,0.308,0.183],[2,"Foliage_Fresh",11.647,0.617,0.705,0.191,0.191,0.148],[2,"Foliage_Fresh",12.2,0.6,0.626,0.287,0.287,0.217],[2,"Foliage_Deep",12.18,0.617,0.753,0.178,0.178,0.176],[2,"Foliage_Deep",12.775,0.6,0.584,0.267,0.267,0.166],[2,"Foliage_Fresh",12.797,0.583,0.681,0.165,0.165,0.134],[2,"Foliage_Fresh",13.35,0.6,0.612,0.246,0.246,0.2],[2,"Foliage_Deep",13.33,0.617,0.729,0.153,0.153,0.162],[0,"Main_Wall_Paint",0.6,0.85,0.225,0.3,0.55,0.225],[0,"Stone_Trim",0.6,0.85,0.035,0.32,0.57,0.035],[0,"Facade_Cladding",0.6,0.85,0.43,0.325,0.575,0.03],[0,"Window_Frame",0.6,0.85,0.398,0.328,0.578,0.008],[0,"Soil",0.6,0.85,0.46,0.26,0.51,0.01],[2,"Foliage_Fresh",0.6,0.55,0.57,0.246,0.246,0.149],[2,"Foliage_Deep",0.58,0.533,0.657,0.153,0.153,0.12],[2,"Foliage_Deep",0.6,1.15,0.598,0.308,0.308,0.183],[2,"Foliage_Fresh",0.622,1.167,0.705,0.191,0.191,0.148],[0,"Facade_Cladding",7.0,13.265,-0.075,5.65,7.385,0.225],[0,"Porch_Paver",10.275,3.84,0.085,2.375,2.04,0.085],[0,"Porch_Paver",9.8,1.575,0.037,1.2,0.225,0.037],[0,"LED_Warm_3000K",9.8,1.355,0.02,1.1,0.015,0.01],[0,"LED_Warm_3000K",9.8,1.795,0.14,1.1,0.015,0.01],[0,"Stone_Trim",4.45,5.915,0.06,3.45,0.035,0.06],[0,"Main_Wall_Paint",1.55,2.05,1.675,0.2,0.2,1.675],[0,"Stone_Trim",1.55,2.05,0.18,0.25,0.25,0.18],[0,"Window_Frame",1.55,2.05,0.38,0.26,0.26,0.02],[0,"Light_Wood",1.55,1.845,1.705,0.06,0.015,1.285],[0,"Window_Frame",1.55,2.05,3.03,0.24,0.24,0.04],[0,"Window_Frame",1.55,1.815,1.715,0.06,0.035,0.165],[0,"LED_Warm_3000K",1.55,1.815,1.89,0.05,0.025,0.01],[0,"LED_Warm_3000K",1.55,1.815,1.54,0.05,0.025,0.01],[0,"Main_Wall_Paint",7.75,2.05,1.675,0.2,0.2,1.675],[0,"Stone_Trim",7.75,2.05,0.18,0.25,0.25,0.18],[0,"Window_Frame",7.75,2.05,0.38,0.26,0.26,0.02],[0,"Light_Wood",7.75,1.845,1.705,0.06,0.015,1.285],[0,"Window_Frame",7.75,2.05,3.03,0.24,0.24,0.04],[0,"Window_Frame",7.75,1.815,1.715,0.06,0.035,0.165],[0,"LED_Warm_3000K",7.75,1.815,1.89,0.05,0.025,0.01],[0,"LED_Warm_3000K",7.75,1.815,1.54,0.05,0.025,0.01],[0,"Main_Wall_Paint",12.35,2.05,1.675,0.2,0.2,1.675],[0,"Stone_Trim",12.35,2.05,0.18,0.25,0.25,0.18],[0,"Window_Frame",12.35,2.05,0.38,0.26,0.26,0.02],[0,"Light_Wood",12.35,1.845,1.705,0.06,0.015,1.285],[0,"Window_Frame",12.35,2.05,3.03,0.24,0.24,0.04],[0,"Window_Frame",12.35,1.815,1.715,0.06,0.035,0.165],[0,"LED_Warm_3000K",12.35,1.815,1.89,0.05,0.025,0.01],[0,"LED_Warm_3000K",12.35,1.815,1.54,0.05,0.025,0.01],[0,"Main_Wall_Paint",6.185,4.275,3.475,4.835,2.575,0.125],[0,"Main_Wall_Paint",6.185,9.25,3.475,4.835,2.4,0.125],[0,"Main_Wall_Paint",6.185,16.15,3.475,4.835,4.5,0.125],[0,"Main_Wall_Paint",11.703,4.275,3.475,0.683,2.575,0.125],[0,"Main_Wall_Paint",11.703,16.15,3.475,0.683,4.5,0.125],[0,"Main_Wall_Paint",12.518,4.275,3.475,0.133,2.575,0.125],[0,"Main_Wall_Paint",12.518,9.25,3.475,0.133,2.4,0.125],[0,"Main_Wall_Paint",12.518,16.15,3.475,0.133,4.5,0.125],[0,"Main_Wall_Paint",6.135,7.5,6.925,4.885,5.85,0.125],[0,"Main_Wall_Paint",6.135,15.75,6.925,4.885,2.4,0.125],[0,"Main_Wall_Paint",6.135,19.45,6.925,4.885,1.3,0.125],[0,"Main_Wall_Paint",11.703,7.5,6.925,0.683,5.85,0.125],[0,"Main_Wall_Paint",11.703,19.45,6.925,0.683,1.3,0.125],[0,"Main_Wall_Paint",12.567,7.5,6.925,0.183,5.85,0.125],[0,"Main_Wall_Paint",12.567,15.75,6.925,0.183,2.4,0.125],[0,"Main_Wall_Paint",12.567,19.45,6.925,0.183,1.3,0.125],[0,"Facade_Cladding",7.0,1.75,3.55,5.75,0.1,0.5],[0,"Main_Wall_Paint",7.0,1.75,4.085,5.8,0.13,0.035],[0,"Window_Frame",7.0,1.74,3.06,5.78,0.12,0.02],[0,"Window_Frame",7.0,1.74,4.045,5.8,0.14,0.015],[0,"Stone_Trim",7.0,1.645,3.43,5.75,0.015,0.02],[0,"LED_Warm_3000K",7.0,1.805,3.035,5.5,0.025,0.015],[0,"Facade_Cladding",7.0,1.75,6.8,5.8,0.15,0.25],[0,"Window_Frame",7.0,1.75,6.55,5.82,0.17,0.02],[0,"Window_Frame",7.0,1.75,7.05,5.82,0.17,0.02],[0,"LED_Warm_3000K",7.0,1.805,6.535,5.5,0.025,0.015],[0,"Facade_Cladding",1.325,11.2,3.325,0.075,9.55,0.275],[0,"Facade_Cladding",12.675,11.2,3.325,0.075,9.55,0.275],[0,"Window_Frame",1.24,11.2,3.06,0.02,9.55,0.02],[0,"Window_Frame",12.76,11.2,3.06,0.02,9.55,0.02],[0,"Main_Wall_Paint",7.0,1.75,7.6,5.75,0.1,0.55],[0,"Facade_Cladding",7.0,1.75,8.185,5.8,0.15,0.035],[0,"Window_Frame",7.0,1.75,8.235,5.805,0.155,0.015],[0,"Main_Wall_Paint",7.0,20.65,7.6,5.75,0.1,0.55],[0,"Facade_Cladding",7.0,20.65,8.185,5.8,0.15,0.035],[0,"Window_Frame",7.0,20.65,8.235,5.805,0.155,0.015],[0,"Main_Wall_Paint",1.35,11.2,7.6,0.1,9.55,0.55],[0,"Facade_Cladding",1.35,11.2,8.185,0.15,9.6,0.035],[0,"Window_Frame",1.35,11.2,8.235,0.155,9.605,0.015],[0,"Main_Wall_Paint",12.65,11.2,7.6,0.1,9.55,0.55],[0,"Facade_Cladding",12.65,11.2,8.185,0.15,9.6,0.035],[0,"Window_Frame",12.65,11.2,8.235,0.155,9.605,0.015],[0,"Facade_Cladding",7.0,1.63,7.6,5.75,0.02,0.4],[0,"Window_Frame",7.0,1.605,7.6,5.75,0.01,0.02],[0,"Facade_Cladding",1.33,6.1,3.6,0.05,0.18,3.45],[0,"Facade_Cladding",1.33,13.5,3.6,0.05,0.18,3.45],[0,"Facade_Cladding",1.33,20.4,3.6,0.05,0.18,3.45],[0,"Facade_Cladding",12.67,6.1,3.6,0.05,0.18,3.45],[0,"Facade_Cladding",12.67,13.5,3.6,0.05,0.18,3.45],[0,"Facade_Cladding",12.67,20.4,3.6,0.05,0.18,3.45],[0,"Stone_Trim",12.76,9.0,6.295,0.14,1.22,0.045],[0,"Window_Frame",12.76,9.0,6.345,0.14,1.23,0.015],[0,"Stone_Trim",12.69,9.0,3.72,0.07,1.18,0.03],[0,"Stone_Trim",12.76,16.5,5.945,0.14,0.72,0.045],[0,"Window_Frame",12.76,16.5,5.995,0.14,0.73,0.015],[0,"Stone_Trim",12.69,16.5,4.47,0.07,0.68,0.03],[0,"Stone_Trim",12.76,15.5,2.495,0.14,0.92,0.045],[0,"Window_Frame",12.76,15.5,2.545,0.14,0.93,0.015],[0,"Stone_Trim",12.69,15.5,1.02,0.07,0.88,0.03],[0,"Stone_Trim",12.76,9.8,2.395,0.14,0.57,0.045],[0,"Window_Frame",12.76,9.8,2.445,0.14,0.58,0.015],[0,"Stone_Trim",12.69,9.8,1.62,0.07,0.53,0.03],[0,"Stone_Trim",1.24,8.5,6.295,0.14,1.62,0.045],[0,"Window_Frame",1.24,8.5,6.345,0.14,1.63,0.015],[0,"Stone_Trim",1.31,8.5,3.72,0.21,1.58,0.03],[0,"Stone_Trim",1.24,13.4,5.945,0.14,0.82,0.045],[0,"Window_Frame",1.24,13.4,5.995,0.14,0.83,0.015],[0,"Stone_Trim",1.31,13.4,4.47,0.21,0.78,0.03],[0,"Stone_Trim",1.24,9.7,2.845,0.14,1.62,0.045],[0,"Window_Frame",1.24,9.7,2.895,0.14,1.63,0.015],[0,"Stone_Trim",1.31,9.7,0.27,0.21,1.58,0.03],[0,"Stone_Trim",1.24,15.5,2.845,0.14,1.12,0.045],[0,"Window_Frame",1.24,15.5,2.895,0.14,1.13,0.015],[0,"Stone_Trim",1.31,15.5,0.27,0.21,1.08,0.03],[0,"Main_Wall_Paint",11.74,9.355,1.755,0.6,2.935,0.07,0.6282,0.0,0.0],[0,"Window_Frame",11.16,9.335,1.785,0.04,2.935,0.08,0.6282,0.0,0.0],[0,"Window_Frame",12.3,9.335,1.785,0.04,2.935,0.08,0.6282,0.0,0.0],[0,"Statuario_Marble",11.745,6.94,0.214,0.635,0.02,0.064],[0,"Primary_Wood",11.73,7.02,0.3,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,6.902,0.268,0.59,0.012,0.01],[0,"Statuario_Marble",11.745,7.19,0.386,0.635,0.02,0.064],[0,"Primary_Wood",11.73,7.27,0.473,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,7.152,0.44,0.59,0.012,0.01],[0,"Statuario_Marble",11.745,7.44,0.559,0.635,0.02,0.064],[0,"Primary_Wood",11.73,7.52,0.645,0.65,0.14,0.023],[0,"LED_Warm_3000K",11.74,7.402,0.613,0.59,0.012,0.01],[0,"Statuario_Marble",11.745,7.69,0.731,0.635,0.02,0.064],[0,"Primary_Wood",11.73,7.77,0.818,0.65,0.14,0.023],[0,"LED_Warm_3000K",11.74,7.652,0.785,0.59,0.012,0.01],[0,"Statuario_Marble",11.745,7.94,0.904,0.635,0.02,0.064],[0,"Primary_Wood",11.73,8.02,0.99,0.65,0.14,0.023],[0,"LED_Warm_3000K",11.74,7.902,0.958,0.59,0.012,0.01],[0,"Statuario_Marble",11.745,8.19,1.076,0.635,0.02,0.064],[0,"Primary_Wood",11.73,8.27,1.163,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,8.152,1.13,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,8.44,1.249,0.635,0.02,0.064],[0,"Primary_Wood",11.73,8.52,1.335,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,8.402,1.302,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,8.69,1.421,0.635,0.02,0.064],[0,"Primary_Wood",11.73,8.77,1.508,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,8.652,1.475,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,8.94,1.594,0.635,0.02,0.064],[0,"Primary_Wood",11.73,9.02,1.68,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,8.902,1.648,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,9.19,1.766,0.635,0.02,0.064],[0,"Primary_Wood",11.73,9.27,1.853,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,9.152,1.82,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,9.44,1.939,0.635,0.02,0.064],[0,"Primary_Wood",11.73,9.52,2.025,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,9.402,1.993,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,9.69,2.111,0.635,0.02,0.064],[0,"Primary_Wood",11.73,9.77,2.198,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,9.652,2.165,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,9.94,2.284,0.635,0.02,0.064],[0,"Primary_Wood",11.73,10.02,2.37,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,9.902,2.338,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,10.19,2.456,0.635,0.02,0.064],[0,"Primary_Wood",11.73,10.27,2.542,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,10.152,2.51,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,10.44,2.629,0.635,0.02,0.064],[0,"Primary_Wood",11.73,10.52,2.715,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,10.402,2.683,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,10.69,2.801,0.635,0.02,0.064],[0,"Primary_Wood",11.73,10.77,2.888,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,10.652,2.855,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,10.94,2.974,0.635,0.02,0.064],[0,"Primary_Wood",11.73,11.02,3.06,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,10.902,3.027,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,11.19,3.146,0.635,0.02,0.064],[0,"Primary_Wood",11.73,11.27,3.233,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,11.152,3.2,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,11.44,3.319,0.635,0.02,0.064],[0,"Primary_Wood",11.73,11.52,3.405,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,11.402,3.373,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,11.68,3.514,0.635,0.02,0.086],[0,"Arch_Glass",11.05,9.275,2.365,0.012,2.935,0.47,0.6282,0.0,0.0],[0,"Accent_Metal",11.05,9.275,2.855,0.028,2.995,0.025,0.6282,0.0,0.0],[0,"Window_Frame",11.05,6.9,0.64,0.022,0.022,0.49],[0,"Accent_Metal",11.05,6.9,0.38,0.03,0.03,0.03],[0,"Window_Frame",11.05,8.468,1.778,0.022,0.022,0.49],[0,"Accent_Metal",11.05,8.468,1.518,0.03,0.03,0.03],[0,"Window_Frame",11.05,10.082,2.952,0.022,0.022,0.49],[0,"Accent_Metal",11.05,10.082,2.692,0.03,0.03,0.03],[0,"Window_Frame",11.05,11.65,4.09,0.022,0.022,0.49],[0,"Accent_Metal",11.05,11.65,3.83,0.03,0.03,0.03],[0,"Accent_Metal",12.33,9.275,2.795,0.02,2.935,0.02,0.6282,0.0,0.0],[0,"Main_Wall_Paint",11.74,15.855,5.205,0.6,2.935,0.07,0.6282,0.0,0.0],[0,"Window_Frame",11.16,15.835,5.235,0.04,2.935,0.08,0.6282,0.0,0.0],[0,"Window_Frame",12.3,15.835,5.235,0.04,2.935,0.08,0.6282,0.0,0.0],[0,"Statuario_Marble",11.745,13.44,3.664,0.635,0.02,0.064],[0,"Primary_Wood",11.73,13.52,3.75,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,13.402,3.718,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,13.69,3.836,0.635,0.02,0.064],[0,"Primary_Wood",11.73,13.77,3.923,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,13.652,3.89,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,13.94,4.009,0.635,0.02,0.064],[0,"Primary_Wood",11.73,14.02,4.095,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,13.902,4.062,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,14.19,4.181,0.635,0.02,0.064],[0,"Primary_Wood",11.73,14.27,4.268,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,14.152,4.235,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,14.44,4.354,0.635,0.02,0.064],[0,"Primary_Wood",11.73,14.52,4.44,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,14.402,4.408,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,14.69,4.526,0.635,0.02,0.064],[0,"Primary_Wood",11.73,14.77,4.612,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,14.652,4.58,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,14.94,4.699,0.635,0.02,0.064],[0,"Primary_Wood",11.73,15.02,4.785,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,14.902,4.752,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,15.19,4.871,0.635,0.02,0.064],[0,"Primary_Wood",11.73,15.27,4.958,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,15.152,4.925,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,15.44,5.044,0.635,0.02,0.064],[0,"Primary_Wood",11.73,15.52,5.13,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,15.402,5.098,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,15.69,5.216,0.635,0.02,0.064],[0,"Primary_Wood",11.73,15.77,5.303,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,15.652,5.27,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,15.94,5.389,0.635,0.02,0.064],[0,"Primary_Wood",11.73,16.02,5.475,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,15.902,5.443,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,16.19,5.561,0.635,0.02,0.064],[0,"Primary_Wood",11.73,16.27,5.647,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,16.152,5.615,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,16.44,5.734,0.635,0.02,0.064],[0,"Primary_Wood",11.73,16.52,5.82,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,16.402,5.787,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,16.69,5.906,0.635,0.02,0.064],[0,"Primary_Wood",11.73,16.77,5.993,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,16.652,5.96,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,16.94,6.079,0.635,0.02,0.064],[0,"Primary_Wood",11.73,17.02,6.165,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,16.902,6.133,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,17.19,6.251,0.635,0.02,0.064],[0,"Primary_Wood",11.73,17.27,6.338,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,17.152,6.305,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,17.44,6.424,0.635,0.02,0.064],[0,"Primary_Wood",11.73,17.52,6.51,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,17.402,6.478,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,17.69,6.596,0.635,0.02,0.064],[0,"Primary_Wood",11.73,17.77,6.683,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,17.652,6.65,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,17.94,6.769,0.635,0.02,0.064],[0,"Primary_Wood",11.73,18.02,6.855,0.65,0.14,0.022],[0,"LED_Warm_3000K",11.74,17.902,6.822,0.59,0.013,0.01],[0,"Statuario_Marble",11.745,18.18,6.964,0.635,0.02,0.086],[0,"Arch_Glass",11.05,15.775,5.815,0.012,2.935,0.47,0.6282,0.0,0.0],[0,"Accent_Metal",11.05,15.775,6.305,0.028,2.995,0.025,0.6282,0.0,0.0],[0,"Window_Frame",11.05,13.4,4.09,0.022,0.022,0.49],[0,"Accent_Metal",11.05,13.4,3.83,0.03,0.03,0.03],[0,"Window_Frame",11.05,14.968,5.229,0.022,0.022,0.49],[0,"Accent_Metal",11.05,14.968,4.969,0.03,0.03,0.03],[0,"Window_Frame",11.05,16.582,6.402,0.022,0.022,0.49],[0,"Accent_Metal",11.05,16.582,6.142,0.03,0.03,0.03],[0,"Window_Frame",11.05,18.15,7.54,0.022,0.022,0.49],[0,"Accent_Metal",11.05,18.15,7.28,0.03,0.03,0.03],[0,"Accent_Metal",12.33,15.775,6.245,0.02,2.935,0.02,0.6282,0.0,0.0],[0,"Arch_Glass",11.015,9.25,4.1,0.015,2.4,0.5],[0,"Accent_Metal",11.015,9.25,4.625,0.035,2.4,0.025],[0,"Arch_Glass",11.692,6.835,4.1,0.692,0.015,0.5],[0,"Accent_Metal",11.692,6.835,4.625,0.692,0.035,0.025],[0,"Arch_Glass",11.015,15.75,7.55,0.015,2.4,0.5],[0,"Accent_Metal",11.015,15.75,8.075,0.035,2.4,0.025],[0,"Arch_Glass",11.692,13.335,7.55,0.692,0.015,0.5],[0,"Accent_Metal",11.692,13.335,8.075,0.692,0.035,0.025],[0,"Warm_Limestone",4.75,9.75,0.16,3.25,3.75,0.01],[0,"Main_Wall_Paint",3.4,6.0,1.75,1.9,0.115,1.6],[0,"Main_Wall_Paint",6.3,6.0,0.225,1.0,0.115,0.075],[0,"Main_Wall_Paint",6.3,6.0,3.075,1.0,0.115,0.275],[0,"Arch_Glass",6.3,6.0,1.55,1.0,0.015,1.25],[0,"Window_Frame",6.3,6.0,0.33,1.0,0.05,0.03],[0,"Window_Frame",6.3,6.0,2.77,1.0,0.05,0.03],[0,"Window_Frame",5.33,6.0,1.55,0.03,0.05,1.25],[0,"Window_Frame",7.27,6.0,1.55,0.03,0.05,1.25],[0,"Window_Frame",6.3,6.0,1.55,0.025,0.05,1.25],[0,"Main_Wall_Paint",7.65,6.0,1.75,0.35,0.115,1.6],[0,"Main_Wall_Paint",1.5,7.1,1.75,0.115,1.1,1.6],[0,"Main_Wall_Paint",1.5,9.7,0.225,0.115,1.5,0.075],[0,"Main_Wall_Paint",1.5,9.7,3.075,0.115,1.5,0.275],[0,"Arch_Glass",1.5,9.7,1.55,0.015,1.5,1.25],[0,"Window_Frame",1.5,9.7,0.33,0.05,1.5,0.03],[0,"Window_Frame",1.5,9.7,2.77,0.05,1.5,0.03],[0,"Window_Frame",1.5,8.23,1.55,0.05,0.03,1.25],[0,"Window_Frame",1.5,11.17,1.55,0.05,0.03,1.25],[0,"Window_Frame",1.5,9.2,1.55,0.05,0.025,1.25],[0,"Window_Frame",1.5,10.2,1.55,0.05,0.025,1.25],[0,"Main_Wall_Paint",1.5,12.35,1.75,0.115,1.15,1.6],[0,"Main_Wall_Paint",8.0,7.3,1.75,0.115,1.3,1.6],[0,"Main_Wall_Paint",8.0,9.8,3.05,0.115,1.2,0.3],[0,"Main_Wall_Paint",8.0,12.25,1.75,0.115,1.25,1.6],[0,"Statuario_Marble",10.25,9.75,0.16,2.25,3.75,0.01],[0,"Main_Wall_Paint",8.525,6.0,1.75,0.525,0.115,1.6],[0,"Main_Wall_Paint",9.8,6.0,2.825,0.75,0.115,0.525],[0,"Window_Frame",9.08,6.0,1.225,0.03,0.13,1.075],[0,"Window_Frame",10.52,6.0,1.225,0.03,0.13,1.075],[0,"Window_Frame",9.8,6.0,2.27,0.75,0.13,0.03],[0,"Main_Wall_Paint",11.525,6.0,1.75,0.975,0.115,1.6],[0,"Main_Wall_Paint",8.463,13.5,1.75,0.463,0.115,1.6],[0,"Main_Wall_Paint",9.4,13.5,2.825,0.475,0.115,0.525],[0,"Window_Frame",8.955,13.5,1.225,0.03,0.13,1.075],[0,"Window_Frame",9.845,13.5,1.225,0.03,0.13,1.075],[0,"Window_Frame",9.4,13.5,2.27,0.475,0.13,0.03],[0,"Main_Wall_Paint",11.188,13.5,1.75,1.312,0.115,1.6],[0,"Main_Wall_Paint",12.5,7.675,1.75,0.115,1.675,1.6],[0,"Main_Wall_Paint",12.5,9.8,0.9,0.115,0.45,0.75],[0,"Main_Wall_Paint",12.5,9.8,2.85,0.115,0.45,0.5],[0,"Arch_Glass",12.5,9.8,2.0,0.015,0.45,0.35],[0,"Window_Frame",12.5,9.8,1.68,0.05,0.45,0.03],[0,"Window_Frame",12.5,9.8,2.32,0.05,0.45,0.03],[0,"Window_Frame",12.5,9.38,2.0,0.05,0.03,0.35],[0,"Window_Frame",12.5,10.22,2.0,0.05,0.03,0.35],[0,"Main_Wall_Paint",12.5,11.875,1.75,0.115,1.625,1.6],[0,"Warm_Limestone",4.75,17.0,0.16,3.25,3.5,0.01],[0,"Main_Wall_Paint",2.45,13.5,1.75,0.95,0.115,1.6],[0,"Main_Wall_Paint",5.0,13.5,3.05,1.6,0.115,0.3],[0,"Main_Wall_Paint",7.3,13.5,1.75,0.7,0.115,1.6],[0,"Main_Wall_Paint",2.4,20.5,1.75,0.9,0.115,1.6],[0,"Main_Wall_Paint",4.5,20.5,0.6,1.2,0.115,0.45],[0,"Main_Wall_Paint",4.5,20.5,2.9,1.2,0.115,0.45],[0,"Arch_Glass",4.5,20.5,1.75,1.2,0.015,0.7],[0,"Window_Frame",4.5,20.5,1.08,1.2,0.05,0.03],[0,"Window_Frame",4.5,20.5,2.42,1.2,0.05,0.03],[0,"Window_Frame",3.33,20.5,1.75,0.03,0.05,0.7],[0,"Window_Frame",5.67,20.5,1.75,0.03,0.05,0.7],[0,"Window_Frame",4.5,20.5,1.75,0.025,0.05,0.7],[0,"Main_Wall_Paint",6.85,20.5,1.75,1.15,0.115,1.6],[0,"Main_Wall_Paint",1.5,14.0,1.75,0.115,0.5,1.6],[0,"Main_Wall_Paint",1.5,15.5,0.225,0.115,1.0,0.075],[0,"Main_Wall_Paint",1.5,15.5,3.075,0.115,1.0,0.275],[0,"Arch_Glass",1.5,15.5,1.55,0.015,1.0,1.25],[0,"Window_Frame",1.5,15.5,0.33,0.05,1.0,0.03],[0,"Window_Frame",1.5,15.5,2.77,0.05,1.0,0.03],[0,"Window_Frame",1.5,14.53,1.55,0.05,0.03,1.25],[0,"Window_Frame",1.5,16.47,1.55,0.05,0.03,1.25],[0,"Window_Frame",1.5,15.5,1.55,0.05,0.025,1.25],[0,"Main_Wall_Paint",1.5,17.45,1.75,0.115,0.95,1.6],[0,"Main_Wall_Paint",1.5,19.0,0.6,0.115,0.6,0.45],[0,"Main_Wall_Paint",1.5,19.0,2.9,0.115,0.6,0.45],[0,"Arch_Glass",1.5,19.0,1.75,0.015,0.6,0.7],[0,"Window_Frame",1.5,19.0,1.08,0.05,0.6,0.03],[0,"Window_Frame",1.5,19.0,2.42,0.05,0.6,0.03],[0,"Window_Frame",1.5,18.43,1.75,0.05,0.03,0.7],[0,"Window_Frame",1.5,19.57,1.75,0.05,0.03,0.7],[0,"Main_Wall_Paint",1.5,20.05,1.75,0.115,0.45,1.6],[0,"Main_Wall_Paint",8.0,17.0,1.75,0.115,3.5,1.6],[0,"Light_Wood",10.25,15.5,0.16,2.25,2.0,0.01],[0,"Main_Wall_Paint",8.438,17.5,1.75,0.438,0.115,1.6],[0,"Main_Wall_Paint",9.3,17.5,2.825,0.425,0.115,0.525],[0,"Window_Frame",8.905,17.5,1.225,0.03,0.13,1.075],[0,"Window_Frame",9.695,17.5,1.225,0.03,0.13,1.075],[0,"Window_Frame",9.3,17.5,2.27,0.425,0.13,0.03],[0,"Main_Wall_Paint",11.113,17.5,1.75,1.387,0.115,1.6],[0,"Main_Wall_Paint",12.5,14.1,1.75,0.115,0.6,1.6],[0,"Main_Wall_Paint",12.5,15.5,0.6,0.115,0.8,0.45],[0,"Main_Wall_Paint",12.5,15.5,2.9,0.115,0.8,0.45],[0,"Arch_Glass",12.5,15.5,1.75,0.015,0.8,0.7],[0,"Window_Frame",12.5,15.5,1.08,0.05,0.8,0.03],[0,"Window_Frame",12.5,15.5,2.42,0.05,0.8,0.03],[0,"Window_Frame",12.5,14.73,1.75,0.05,0.03,0.7],[0,"Window_Frame",12.5,16.27,1.75,0.05,0.03,0.7],[0,"Window_Frame",12.5,15.5,1.75,0.05,0.025,0.7],[0,"Main_Wall_Paint",12.5,16.9,1.75,0.115,0.6,1.6],[0,"Spa_Marble_Tile",10.25,19.0,0.16,2.25,1.5,0.01],[0,"Main_Wall_Paint",8.9,20.5,1.75,0.9,0.115,1.6],[0,"Main_Wall_Paint",10.2,20.5,0.9,0.4,0.115,0.75],[0,"Main_Wall_Paint",10.2,20.5,2.85,0.4,0.115,0.5],[0,"Arch_Glass",10.2,20.5,2.0,0.4,0.015,0.35],[0,"Window_Frame",10.2,20.5,1.68,0.4,0.05,0.03],[0,"Window_Frame",10.2,20.5,2.32,0.4,0.05,0.03],[0,"Window_Frame",9.83,20.5,2.0,0.03,0.05,0.35],[0,"Window_Frame",10.57,20.5,2.0,0.03,0.05,0.35],[0,"Main_Wall_Paint",11.55,20.5,1.75,0.95,0.115,1.6],[0,"Main_Wall_Paint",12.5,18.15,1.75,0.115,0.65,1.6],[0,"Main_Wall_Paint",12.5,19.2,0.9,0.115,0.4,0.75],[0,"Main_Wall_Paint",12.5,19.2,2.85,0.115,0.4,0.5],[0,"Arch_Glass",12.5,19.2,2.0,0.015,0.4,0.35],[0,"Window_Frame",12.5,19.2,1.68,0.05,0.4,0.03],[0,"Window_Frame",12.5,19.2,2.32,0.05,0.4,0.03],[0,"Window_Frame",12.5,18.83,2.0,0.05,0.03,0.35],[0,"Window_Frame",12.5,19.57,2.0,0.05,0.03,0.35],[0,"Main_Wall_Paint",12.5,20.05,1.75,0.115,0.45,1.6],[0,"Brushed_Chrome",10.4,5.845,1.475,0.02,0.025,0.525],[0,"Brushed_Chrome",9.2,5.845,1.475,0.02,0.025,0.525],[0,"Facade_Cladding",9.8,3.84,2.755,1.15,2.04,0.055],[0,"Window_Frame",9.8,3.83,2.7,1.17,2.05,0.02],[0,"LED_Warm_3000K",9.8,5.65,2.675,0.95,0.03,0.015],[0,"Light_Wood",8.83,3.765,2.67,0.03,1.815,0.02],[0,"Light_Wood",9.04,3.765,2.67,0.03,1.815,0.02],[0,"Light_Wood",9.25,3.765,2.67,0.03,1.815,0.02],[0,"Light_Wood",9.46,3.765,2.67,0.03,1.815,0.02],[0,"Light_Wood",9.67,3.765,2.67,0.03,1.815,0.02],[0,"Light_Wood",9.88,3.765,2.67,0.03,1.815,0.02],[0,"Light_Wood",10.09,3.765,2.67,0.03,1.815,0.02],[0,"Light_Wood",10.3,3.765,2.67,0.03,1.815,0.02],[0,"Light_Wood",10.51,3.765,2.67,0.03,1.815,0.02],[0,"Light_Wood",10.72,3.765,2.67,0.03,1.815,0.02],[0,"Facade_Cladding",8.475,5.86,1.75,0.525,0.02,1.6],[0,"Facade_Cladding",11.575,5.86,1.75,0.975,0.02,1.6],[0,"Light_Wood",11.025,5.82,1.75,0.025,0.02,1.5],[0,"Light_Wood",11.205,5.82,1.75,0.025,0.02,1.5],[0,"Light_Wood",11.385,5.82,1.75,0.025,0.02,1.5],[0,"Light_Wood",11.565,5.82,1.75,0.025,0.02,1.5],[0,"Light_Wood",11.745,5.82,1.75,0.025,0.02,1.5],[0,"Light_Wood",11.925,5.82,1.75,0.025,0.02,1.5],[0,"Light_Wood",12.105,5.82,1.75,0.025,0.02,1.5],[0,"Light_Wood",12.285,5.82,1.75,0.025,0.02,1.5],[0,"Facade_Cladding",12.575,3.84,1.75,0.075,2.04,1.6],[0,"Primary_Wood",11.65,5.25,0.375,0.65,0.25,0.225],[0,"Light_Wood",11.65,5.485,0.825,0.65,0.035,0.225],[0,"Main_Wall_Paint",8.55,2.75,0.4,0.45,0.45,0.25],[0,"Stone_Trim",8.55,2.75,0.185,0.47,0.47,0.035],[0,"Facade_Cladding",8.55,2.75,0.63,0.475,0.475,0.03],[0,"Window_Frame",8.55,2.75,0.598,0.478,0.478,0.007],[0,"Soil",8.55,2.75,0.66,0.41,0.41,0.01],[2,"Foliage_Fresh",8.35,2.75,0.779,0.264,0.264,0.159],[2,"Foliage_Deep",8.329,2.732,0.872,0.164,0.164,0.129],[1,"Facade_Cladding",11.9,3.2,0.15,0.198,0.198,0.462],[1,"Accent_Metal",11.9,3.2,0.579,0.215,0.215,0.055],[1,"Soil",11.9,3.2,0.568,0.176,0.176,0.033],[1,"Foliage_Deep",11.94,3.2,0.568,0.013,0.013,0.605,0.0,-0.28,0.0],[2,"Foliage_Fresh",12.128,3.2,1.126,0.242,0.099,0.044,0.25,0.35,0.0],[1,"Foliage_Deep",11.925,3.231,0.568,0.013,0.013,0.803,0.3596,-0.2868,0.0],[2,"Foliage_Deep",12.042,3.378,1.295,0.242,0.099,0.044,0.25,0.35,0.8976],[1,"Foliage_Deep",11.891,3.239,0.568,0.013,0.013,1.001,0.624,0.1424,0.0],[2,"Foliage_Fresh",11.849,3.422,1.463,0.242,0.099,0.044,0.25,0.35,1.7952],[1,"Foliage_Deep",11.864,3.217,0.568,0.013,0.013,0.605,0.1215,0.2523,0.0],[2,"Foliage_Deep",11.695,3.299,1.126,0.242,0.099,0.044,0.25,0.35,2.6928],[1,"Foliage_Deep",11.864,3.183,0.568,0.013,0.013,0.803,-0.1996,0.4144,0.0],[2,"Foliage_Fresh",11.695,3.101,1.295,0.242,0.099,0.044,0.25,0.35,3.5904],[1,"Foliage_Deep",11.891,3.161,0.568,0.013,0.013,1.001,-0.624,0.1424,0.0],[2,"Foliage_Deep",11.849,2.978,1.463,0.242,0.099,0.044,0.25,0.35,4.488],[1,"Foliage_Deep",11.925,3.169,0.568,0.013,0.013,0.605,-0.2189,-0.1746,0.0],[2,"Foliage_Fresh",12.042,3.022,1.126,0.242,0.099,0.044,0.25,0.35,5.3856],[0,"Light_Wood",8.575,5.675,0.4,0.425,0.175,0.25],[0,"Ceiling_Matte",4.75,6.42,3.27,3.13,0.3,0.08],[0,"Ceiling_Matte",4.75,13.08,3.27,3.13,0.3,0.08],[0,"Ceiling_Matte",1.92,9.75,3.27,0.3,3.03,0.08],[0,"Ceiling_Matte",7.58,9.75,3.27,0.3,3.03,0.08],[0,"LED_Warm_3000K",4.75,6.7,3.23,2.53,0.02,0.02],[0,"LED_Warm_3000K",4.75,12.8,3.23,2.53,0.02,0.02],[0,"LED_Warm_3000K",2.2,9.75,3.23,0.02,3.03,0.02],[0,"LED_Warm_3000K",7.3,9.75,3.23,0.02,3.03,0.02],[0,"Accent_Metal",4.75,6.71,3.19,2.55,0.01,0.01],[0,"Accent_Metal",4.75,12.79,3.19,2.55,0.01,0.01],[0,"Ceiling_Matte",9.535,6.345,3.28,1.415,0.225,0.07],[0,"Ceiling_Matte",9.535,13.155,3.28,1.415,0.225,0.07],[0,"Ceiling_Matte",8.345,9.75,3.28,0.225,3.18,0.07],[0,"Ceiling_Matte",10.725,9.75,3.28,0.225,3.18,0.07],[0,"LED_Warm_3000K",9.535,6.55,3.25,0.965,0.02,0.02],[0,"LED_Warm_3000K",9.535,12.95,3.25,0.965,0.02,0.02],[0,"LED_Warm_3000K",8.55,9.75,3.25,0.02,3.18,0.02],[0,"LED_Warm_3000K",10.52,9.75,3.25,0.02,3.18,0.02],[0,"Accent_Metal",9.535,6.56,3.21,0.985,0.01,0.01],[0,"Accent_Metal",9.535,12.94,3.21,0.985,0.01,0.01],[0,"Ceiling_Matte",4.75,13.895,3.27,3.13,0.275,0.08],[0,"Ceiling_Matte",4.75,20.105,3.27,3.13,0.275,0.08],[0,"Ceiling_Matte",1.895,17.0,3.27,0.275,2.83,0.08],[0,"Ceiling_Matte",7.605,17.0,3.27,0.275,2.83,0.08],[0,"LED_Warm_3000K",4.75,14.15,3.23,2.58,0.02,0.02],[0,"LED_Warm_3000K",4.75,19.85,3.23,2.58,0.02,0.02],[0,"LED_Warm_3000K",2.15,17.0,3.23,0.02,2.83,0.02],[0,"LED_Warm_3000K",7.35,17.0,3.23,0.02,2.83,0.02],[0,"Accent_Metal",4.75,14.16,3.19,2.6,0.01,0.01],[0,"Accent_Metal",4.75,19.84,3.19,2.6,0.01,0.01],[0,"Ceiling_Matte",10.25,13.845,3.28,2.13,0.225,0.07],[0,"Ceiling_Matte",10.25,17.155,3.28,2.13,0.225,0.07],[0,"Ceiling_Matte",8.345,15.5,3.28,0.225,1.43,0.07],[0,"Ceiling_Matte",12.155,15.5,3.28,0.225,1.43,0.07],[0,"LED_Warm_3000K",10.25,14.05,3.25,1.68,0.02,0.02],[0,"LED_Warm_3000K",10.25,16.95,3.25,1.68,0.02,0.02],[0,"LED_Warm_3000K",8.55,15.5,3.25,0.02,1.43,0.02],[0,"LED_Warm_3000K",11.95,15.5,3.25,0.02,1.43,0.02],[0,"Accent_Metal",10.25,14.06,3.21,1.7,0.01,0.01],[0,"Accent_Metal",10.25,16.94,3.21,1.7,0.01,0.01],[0,"Accent_Living",3.5,6.128,1.68,1.8,0.013,1.51],[0,"Dark_Wood",3.5,6.152,0.225,1.8,0.011,0.055],[0,"Statuario_Marble",3.5,6.16,1.74,1.15,0.02,1.45],[0,"LED_Warm_3000K",3.5,6.15,1.75,1.17,0.015,1.38],[0,"Light_Wood",1.805,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",4.745,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",1.895,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",4.835,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",1.985,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",4.925,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",2.075,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",5.015,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",2.165,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",5.105,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",2.255,6.17,1.74,0.025,0.025,1.45],[0,"Light_Wood",5.195,6.17,1.74,0.025,0.025,1.45],[0,"Dark_Wood",3.5,6.375,0.6,1.55,0.22,0.15],[0,"Statuario_Marble",3.5,6.38,0.77,1.56,0.235,0.02],[0,"LED_Warm_3000K",3.5,6.275,0.435,1.45,0.02,0.015],[0,"Matte_Carbon",3.5,6.2,1.54,0.88,0.02,0.41],[0,"Accent_Metal",3.5,6.18,1.54,0.9,0.005,0.43],[0,"Linen_Oatmeal",3.5,9.73,0.44,1.5,0.47,0.15],[0,"Linen_Oatmeal",3.5,10.07,0.82,1.5,0.13,0.23],[0,"Linen_Oatmeal",2.1,9.73,0.71,0.1,0.47,0.12],[0,"Linen_Oatmeal",4.9,9.73,0.71,0.1,0.47,0.12],[0,"Pearl_Cotton",3.5,9.615,0.65,1.3,0.325,0.06],[0,"Accent_Fabric",2.43,9.84,0.86,0.19,0.08,0.15],[0,"Accent_Fabric",4.57,9.84,0.86,0.19,0.08,0.15],[0,"Accent_Metal",2.1,10.12,0.23,0.03,0.03,0.06],[0,"Accent_Metal",2.1,9.38,0.23,0.03,0.03,0.06],[0,"Accent_Metal",4.9,10.12,0.23,0.03,0.03,0.06],[0,"Accent_Metal",4.9,9.38,0.23,0.03,0.03,0.06],[0,"Velvet_Graphite",6.05,8.45,0.46,0.45,0.45,0.17],[0,"Velvet_Graphite",6.4,8.45,0.86,0.1,0.45,0.23],[0,"Accent_Metal",6.05,8.45,0.23,0.4,0.4,0.06],[0,"Pietra_Grey",3.5,8.35,0.545,0.8,0.5,0.025],[0,"Dark_Wood",2.78,7.93,0.345,0.04,0.04,0.175],[0,"Dark_Wood",2.78,8.77,0.345,0.04,0.04,0.175],[0,"Dark_Wood",4.22,7.93,0.345,0.04,0.04,0.175],[0,"Dark_Wood",4.22,8.77,0.345,0.04,0.04,0.175],[0,"Accent_Metal",3.5,8.35,0.52,0.82,0.52,0.01],[0,"Accent_Master",3.08,8.3,0.588,0.16,0.18,0.017],[0,"Pearl_Cotton",3.08,8.3,0.62,0.13,0.15,0.015],[1,"Accent_Metal",3.78,8.35,0.57,0.14,0.14,0.09],[0,"Matte_Carbon",3.5,6.305,0.825,0.58,0.05,0.035],[0,"Main_Wall_Paint",3.5,6.225,2.89,0.52,0.11,0.14],[0,"Textured_Rug",3.625,8.7,0.179,1.775,1.6,0.009],[1,"Accent_Metal",3.993,8.35,2.47,0.005,0.005,0.72],[1,"Accent_Metal",3.254,8.777,2.47,0.005,0.005,0.72],[1,"Accent_Metal",3.253,7.923,2.47,0.005,0.005,0.72],[1,"Accent_Metal",3.5,8.35,3.15,0.14,0.14,0.04],[0,"Accent_Metal",4.08,8.35,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",4.08,8.35,2.46,0.035,0.035,0.01],[0,"Accent_Metal",4.045,8.548,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",4.045,8.548,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.944,8.723,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.944,8.723,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.79,8.852,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.79,8.852,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.601,8.921,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.601,8.921,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.399,8.921,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.399,8.921,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.21,8.852,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.21,8.852,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.056,8.723,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.056,8.723,2.46,0.035,0.035,0.01],[0,"Accent_Metal",2.955,8.548,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",2.955,8.548,2.46,0.035,0.035,0.01],[0,"Accent_Metal",2.92,8.35,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",2.92,8.35,2.46,0.035,0.035,0.01],[0,"Accent_Metal",2.955,8.152,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",2.955,8.152,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.056,7.977,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.056,7.977,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.21,7.848,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.21,7.848,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.399,7.779,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.399,7.779,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.601,7.779,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.601,7.779,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.79,7.848,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.79,7.848,2.46,0.035,0.035,0.01],[0,"Accent_Metal",3.944,7.977,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",3.944,7.977,2.46,0.035,0.035,0.01],[0,"Accent_Metal",4.045,8.152,2.495,0.045,0.045,0.025],[0,"LED_Warm_3000K",4.045,8.152,2.46,0.035,0.035,0.01],[1,"Facade_Cladding",1.95,12.9,0.17,0.27,0.27,0.63],[1,"Accent_Metal",1.95,12.9,0.755,0.292,0.292,0.075],[1,"Soil",1.95,12.9,0.74,0.24,0.24,0.045],[1,"Foliage_Deep",2.004,12.9,0.74,0.018,0.018,0.825,0.0,-0.28,0.0],[2,"Foliage_Fresh",2.26,12.9,1.501,0.33,0.135,0.06,0.25,0.35,0.0],[1,"Foliage_Deep",1.984,12.942,0.74,0.018,0.018,1.095,0.3596,-0.2868,0.0],[2,"Foliage_Deep",2.144,13.143,1.731,0.33,0.135,0.06,0.25,0.35,0.8976],[1,"Foliage_Deep",1.938,12.953,0.74,0.018,0.018,1.365,0.624,0.1424,0.0],[2,"Foliage_Fresh",1.881,13.203,1.96,0.33,0.135,0.06,0.25,0.35,1.7952],[1,"Foliage_Deep",1.901,12.923,0.74,0.018,0.018,0.825,0.1215,0.2523,0.0],[2,"Foliage_Deep",1.67,13.035,1.501,0.33,0.135,0.06,0.25,0.35,2.6928],[1,"Foliage_Deep",1.901,12.877,0.74,0.018,0.018,1.095,-0.1996,0.4144,0.0],[2,"Foliage_Fresh",1.67,12.765,1.731,0.33,0.135,0.06,0.25,0.35,3.5904],[1,"Foliage_Deep",1.938,12.847,0.74,0.018,0.018,1.365,-0.624,0.1424,0.0],[2,"Foliage_Deep",1.881,12.597,1.96,0.33,0.135,0.06,0.25,0.35,4.488],[1,"Foliage_Deep",1.984,12.858,0.74,0.018,0.018,0.825,-0.2189,-0.1746,0.0],[2,"Foliage_Fresh",2.144,12.657,1.501,0.33,0.135,0.06,0.25,0.35,5.3856],[1,"Facade_Cladding",7.5,6.6,0.17,0.216,0.216,0.504],[1,"Accent_Metal",7.5,6.6,0.638,0.234,0.234,0.06],[1,"Soil",7.5,6.6,0.626,0.192,0.192,0.036],[1,"Foliage_Deep",7.543,6.6,0.626,0.014,0.014,0.66,0.0,-0.28,0.0],[2,"Foliage_Fresh",7.748,6.6,1.235,0.264,0.108,0.048,0.25,0.35,0.0],[1,"Foliage_Deep",7.527,6.634,0.626,0.014,0.014,0.876,0.3596,-0.2868,0.0],[2,"Foliage_Deep",7.655,6.794,1.419,0.264,0.108,0.048,0.25,0.35,0.8976],[1,"Foliage_Deep",7.49,6.642,0.626,0.014,0.014,1.092,0.624,0.1424,0.0],[2,"Foliage_Fresh",7.445,6.842,1.602,0.264,0.108,0.048,0.25,0.35,1.7952],[1,"Foliage_Deep",7.461,6.619,0.626,0.014,0.014,0.66,0.1215,0.2523,0.0],[2,"Foliage_Deep",7.276,6.708,1.235,0.264,0.108,0.048,0.25,0.35,2.6928],[1,"Foliage_Deep",7.461,6.581,0.626,0.014,0.014,0.876,-0.1996,0.4144,0.0],[2,"Foliage_Fresh",7.276,6.492,1.419,0.264,0.108,0.048,0.25,0.35,3.5904],[1,"Foliage_Deep",7.49,6.558,0.626,0.014,0.014,1.092,-0.624,0.1424,0.0],[2,"Foliage_Deep",7.445,6.358,1.602,0.264,0.108,0.048,0.25,0.35,4.488],[1,"Foliage_Deep",7.527,6.566,0.626,0.014,0.014,0.66,-0.2189,-0.1746,0.0],[2,"Foliage_Fresh",7.655,6.406,1.235,0.264,0.108,0.048,0.25,0.35,5.3856],[1,"Accent_Metal",1.95,10.5,0.17,0.018,0.018,1.65],[2,"Lamp_Warm",1.95,10.5,1.92,0.18,0.18,0.22],[0,"Pearl_Cotton",6.3,6.175,1.625,1.15,0.02,1.395],[0,"Linen_Oatmeal",5.337,6.235,1.615,0.227,0.04,1.405],[0,"Linen_Oatmeal",7.263,6.235,1.615,0.227,0.04,1.405],[0,"Ceiling_Matte",6.3,6.205,3.08,1.23,0.09,0.06],[0,"LED_Warm_3000K",6.3,6.17,3.01,1.21,0.015,0.01],[0,"Pearl_Cotton",1.675,9.7,1.625,0.02,1.6,1.395],[0,"Linen_Oatmeal",1.735,8.368,1.615,0.04,0.308,1.405],[0,"Linen_Oatmeal",1.735,11.032,1.615,0.04,0.308,1.405],[0,"Ceiling_Matte",1.705,9.7,3.08,0.09,1.68,0.06],[0,"LED_Warm_3000K",1.67,9.7,3.01,0.015,1.66,0.01],[0,"Accent_Living",8.128,7.4,1.69,0.013,1.2,1.52],[0,"Dark_Wood",8.152,7.4,0.225,0.011,1.2,0.055],[0,"Accent_Metal",8.149,6.68,1.66,0.008,0.01,1.37],[0,"Accent_Metal",8.149,8.12,1.66,0.008,0.01,1.37],[0,"Dark_Wood",8.338,7.4,0.865,0.197,0.75,0.145],[0,"Statuario_Marble",8.345,7.4,1.03,0.21,0.77,0.02],[0,"LED_Warm_3000K",8.255,7.4,0.705,0.02,0.68,0.015],[0,"LED_Warm_3000K",8.15,7.4,1.87,0.01,0.58,0.55],[0,"Accent_Metal",8.169,7.4,1.87,0.014,0.54,0.52],[0,"Mirror",8.181,7.4,1.87,0.008,0.5,0.48],[1,"Facade_Cladding",8.5,12.8,0.17,0.234,0.234,0.546],[1,"Accent_Metal",8.5,12.8,0.677,0.254,0.254,0.065],[1,"Soil",8.5,12.8,0.664,0.208,0.208,0.039],[1,"Foliage_Deep",8.547,12.8,0.664,0.016,0.016,0.715,0.0,-0.28,0.0],[2,"Foliage_Fresh",8.769,12.8,1.324,0.286,0.117,0.052,0.25,0.35,0.0],[1,"Foliage_Deep",8.529,12.837,0.664,0.016,0.016,0.949,0.3596,-0.2868,0.0],[2,"Foliage_Deep",8.668,13.01,1.523,0.286,0.117,0.052,0.25,0.35,0.8976],[1,"Foliage_Deep",8.49,12.846,0.664,0.016,0.016,1.183,0.624,0.1424,0.0],[2,"Foliage_Fresh",8.44,13.062,1.722,0.286,0.117,0.052,0.25,0.35,1.7952],[1,"Foliage_Deep",8.458,12.82,0.664,0.016,0.016,0.715,0.1215,0.2523,0.0],[2,"Foliage_Deep",8.258,12.917,1.324,0.286,0.117,0.052,0.25,0.35,2.6928],[1,"Foliage_Deep",8.458,12.78,0.664,0.016,0.016,0.949,-0.1996,0.4144,0.0],[2,"Foliage_Fresh",8.258,12.683,1.523,0.286,0.117,0.052,0.25,0.35,3.5904],[1,"Foliage_Deep",8.49,12.754,0.664,0.016,0.016,1.183,-0.624,0.1424,0.0],[2,"Foliage_Deep",8.44,12.538,1.722,0.286,0.117,0.052,0.25,0.35,4.488],[1,"Foliage_Deep",8.529,12.763,0.664,0.016,0.016,0.715,-0.2189,-0.1746,0.0],[2,"Foliage_Fresh",8.668,12.59,1.324,0.286,0.117,0.052,0.25,0.35,5.3856],[0,"Accent_Living",7.872,15.0,1.68,0.013,1.3,1.51],[0,"Dark_Wood",7.848,15.0,0.225,0.011,1.3,0.055],[0,"Accent_Metal",7.851,14.22,1.65,0.008,0.01,1.36],[0,"Accent_Metal",7.851,15.78,1.65,0.008,0.01,1.36],[0,"Accent_Metal",7.84,15.0,1.845,0.02,0.675,0.625],[0,"Pearl_Cotton",7.829,15.0,1.845,0.011,0.645,0.595],[0,"Art_Noir_Gold",7.822,15.0,1.845,0.009,0.575,0.525],[0,"Statuario_Marble",4.4,14.9,0.905,1.3,0.6,0.025],[0,"Dark_Wood",3.18,14.38,0.525,0.04,0.04,0.355],[0,"Dark_Wood",3.18,15.42,0.525,0.04,0.04,0.355],[0,"Dark_Wood",5.62,14.38,0.525,0.04,0.04,0.355],[0,"Dark_Wood",5.62,15.42,0.525,0.04,0.04,0.355],[0,"Primary_Wood",3.6,16.025,0.87,0.22,0.025,0.25],[0,"Linen_Oatmeal",3.6,15.82,0.615,0.22,0.23,0.025],[0,"Dark_Wood",3.4,16.02,0.38,0.02,0.02,0.21],[0,"Dark_Wood",3.4,15.62,0.38,0.02,0.02,0.21],[0,"Dark_Wood",3.8,16.02,0.38,0.02,0.02,0.21],[0,"Dark_Wood",3.8,15.62,0.38,0.02,0.02,0.21],[0,"Primary_Wood",3.6,13.775,0.87,0.22,0.025,0.25],[0,"Linen_Oatmeal",3.6,13.98,0.615,0.22,0.23,0.025],[0,"Dark_Wood",3.4,13.78,0.38,0.02,0.02,0.21],[0,"Dark_Wood",3.4,14.18,0.38,0.02,0.02,0.21],[0,"Dark_Wood",3.8,13.78,0.38,0.02,0.02,0.21],[0,"Dark_Wood",3.8,14.18,0.38,0.02,0.02,0.21],[0,"Primary_Wood",4.4,16.025,0.87,0.22,0.025,0.25],[0,"Linen_Oatmeal",4.4,15.82,0.615,0.22,0.23,0.025],[0,"Dark_Wood",4.2,16.02,0.38,0.02,0.02,0.21],[0,"Dark_Wood",4.2,15.62,0.38,0.02,0.02,0.21],[0,"Dark_Wood",4.6,16.02,0.38,0.02,0.02,0.21],[0,"Dark_Wood",4.6,15.62,0.38,0.02,0.02,0.21],[0,"Primary_Wood",4.4,13.775,0.87,0.22,0.025,0.25],[0,"Linen_Oatmeal",4.4,13.98,0.615,0.22,0.23,0.025],[0,"Dark_Wood",4.2,13.78,0.38,0.02,0.02,0.21],[0,"Dark_Wood",4.2,14.18,0.38,0.02,0.02,0.21],[0,"Dark_Wood",4.6,13.78,0.38,0.02,0.02,0.21],[0,"Dark_Wood",4.6,14.18,0.38,0.02,0.02,0.21],[0,"Primary_Wood",5.2,16.025,0.87,0.22,0.025,0.25],[0,"Linen_Oatmeal",5.2,15.82,0.615,0.22,0.23,0.025],[0,"Dark_Wood",5.0,16.02,0.38,0.02,0.02,0.21],[0,"Dark_Wood",5.0,15.62,0.38,0.02,0.02,0.21],[0,"Dark_Wood",5.4,16.02,0.38,0.02,0.02,0.21],[0,"Dark_Wood",5.4,15.62,0.38,0.02,0.02,0.21],[0,"Primary_Wood",5.2,13.775,0.87,0.22,0.025,0.25],[0,"Linen_Oatmeal",5.2,13.98,0.615,0.22,0.23,0.025],[0,"Dark_Wood",5.0,13.78,0.38,0.02,0.02,0.21],[0,"Dark_Wood",5.0,14.18,0.38,0.02,0.02,0.21],[0,"Dark_Wood",5.4,13.78,0.38,0.02,0.02,0.21],[0,"Dark_Wood",5.4,14.18,0.38,0.02,0.02,0.21],[0,"Dark_Wood",3.0,20.075,0.6,1.25,0.31,0.43],[0,"Statuario_Marble",3.0,20.065,1.05,1.25,0.33,0.02],[0,"Dark_Wood",6.8,20.075,0.6,1.15,0.31,0.43],[0,"Statuario_Marble",6.8,20.065,1.05,1.15,0.33,0.02],[0,"Statuario_Marble",4.8,20.37,1.35,3.1,0.015,0.28],[0,"LED_Warm_3000K",2.7,20.225,1.605,1.0,0.02,0.015],[0,"LED_Warm_3000K",6.9,20.225,1.605,1.0,0.02,0.015],[0,"Light_Wood",2.7,20.205,2.02,1.05,0.18,0.4],[0,"Light_Wood",6.9,20.205,2.02,1.05,0.18,0.4],[0,"Matte_Carbon",6.8,20.175,1.08,0.5,0.175,0.01],[0,"Matte_Carbon",6.8,20.215,2.085,0.6,0.165,0.265],[0,"Accent_Metal",6.8,20.21,1.84,0.6,0.17,0.02],[0,"Brushed_Chrome",2.9,20.175,1.065,0.5,0.175,0.015],[1,"Accent_Metal",2.9,20.34,1.07,0.018,0.018,0.36],[0,"Accent_Metal",2.9,20.25,1.43,0.02,0.11,0.02],[1,"Accent_Metal",2.9,20.15,1.33,0.014,0.014,0.09],[1,"Accent_Metal",4.4,14.9,0.93,0.18,0.18,0.09],[0,"Brushed_Chrome",7.51,19.3,1.17,0.375,0.45,1.0],[0,"Dark_Wood",7.575,17.9,1.32,0.31,0.55,1.15],[0,"Matte_Carbon",7.265,17.9,1.385,0.02,0.34,0.265],[0,"Dark_Wood",4.45,16.85,0.66,1.45,0.35,0.41],[0,"Accent_Metal",4.45,16.85,0.21,1.41,0.33,0.04],[0,"Statuario_Marble",4.45,16.85,1.1,1.5,0.4,0.03],[0,"Statuario_Marble",2.98,16.85,0.65,0.03,0.4,0.48],[0,"Statuario_Marble",5.92,16.85,0.65,0.03,0.4,0.48],[0,"Light_Wood",3.11,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",3.265,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",3.42,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",3.575,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",3.73,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",3.885,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",4.04,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",4.195,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",4.35,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",4.505,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",4.66,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",4.815,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",4.97,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",5.125,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",5.28,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",5.435,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",5.59,16.48,0.66,0.03,0.02,0.39],[0,"Light_Wood",5.745,16.48,0.66,0.03,0.02,0.39],[1,"Accent_Metal",3.5,16.05,0.17,0.04,0.04,0.68],[1,"Accent_Metal",3.5,16.05,0.17,0.2,0.2,0.03],[1,"Linen_Oatmeal",3.5,16.05,0.85,0.21,0.21,0.07],[1,"Accent_Metal",4.45,16.05,0.17,0.04,0.04,0.68],[1,"Accent_Metal",4.45,16.05,0.17,0.2,0.2,0.03],[1,"Linen_Oatmeal",4.45,16.05,0.85,0.21,0.21,0.07],[1,"Accent_Metal",5.4,16.05,0.17,0.04,0.04,0.68],[1,"Accent_Metal",5.4,16.05,0.17,0.2,0.2,0.03],[1,"Linen_Oatmeal",5.4,16.05,0.85,0.21,0.21,0.07],[0,"Pearl_Cotton",1.675,15.5,1.625,0.02,1.1,1.395],[0,"Linen_Oatmeal",1.735,14.578,1.615,0.04,0.218,1.405],[0,"Linen_Oatmeal",1.735,16.422,1.615,0.04,0.218,1.405],[0,"Ceiling_Matte",1.705,15.5,3.08,0.09,1.18,0.06],[0,"LED_Warm_3000K",1.67,15.5,3.01,0.015,1.16,0.01],[0,"Accent_Guest",11.0,17.373,1.69,1.4,0.012,1.52],[0,"Dark_Wood",11.0,17.349,0.225,1.4,0.011,0.055],[0,"Linen_Oatmeal",11.0,17.333,1.57,0.896,0.027,0.85],[0,"Accent_Metal",11.0,17.303,2.415,0.896,0.008,0.015],[0,"Light_Wood",10.048,17.338,1.67,0.025,0.023,1.38],[0,"Light_Wood",9.958,17.338,1.67,0.025,0.023,1.38],[0,"Light_Wood",9.868,17.338,1.67,0.025,0.023,1.38],[0,"Light_Wood",9.778,17.338,1.67,0.025,0.023,1.38],[0,"Light_Wood",9.688,17.338,1.67,0.025,0.023,1.38],[0,"Light_Wood",11.952,17.338,1.67,0.025,0.023,1.38],[0,"Light_Wood",12.042,17.338,1.67,0.025,0.023,1.38],[0,"Light_Wood",12.132,17.338,1.67,0.025,0.023,1.38],[0,"Light_Wood",12.222,17.338,1.67,0.025,0.023,1.38],[0,"Light_Wood",12.312,17.338,1.67,0.025,0.023,1.38],[0,"Accent_Metal",9.936,17.137,2.295,0.008,0.008,0.775],[0,"Lamp_Warm",9.936,17.135,1.46,0.06,0.06,0.07],[0,"Accent_Metal",9.936,17.135,1.555,0.07,0.07,0.035],[0,"Accent_Metal",12.064,17.137,2.295,0.008,0.008,0.775],[0,"Lamp_Warm",12.064,17.135,1.46,0.06,0.06,0.07],[0,"Accent_Metal",12.064,17.135,1.555,0.07,0.07,0.035],[0,"Primary_Wood",11.0,16.385,0.32,0.75,1.0,0.15],[0,"Stone_Trim",11.0,17.325,0.77,0.8,0.06,0.6],[0,"Pearl_Cotton",11.0,16.34,0.61,0.72,0.925,0.14],[0,"Linen_Oatmeal",11.0,15.9,0.775,0.72,0.485,0.025],[0,"Pearl_Cotton",10.65,16.96,0.82,0.3,0.225,0.07],[0,"Pearl_Cotton",11.35,16.96,0.82,0.3,0.225,0.07],[0,"Light_Wood",9.975,17.175,0.42,0.225,0.21,0.25],[0,"Light_Wood",12.025,17.175,0.42,0.225,0.21,0.25],[0,"Light_Wood",8.415,15.0,1.32,0.3,1.1,1.15],[0,"Dark_Wood",8.721,14.633,1.32,0.006,0.008,1.13],[0,"Brushed_Chrome",8.73,14.573,1.32,0.015,0.01,0.15],[0,"Dark_Wood",8.721,15.367,1.32,0.006,0.008,1.13],[0,"Brushed_Chrome",8.73,15.307,1.32,0.015,0.01,0.15],[0,"Accent_Metal",10.6,13.66,1.87,0.55,0.02,0.55],[0,"Pearl_Cotton",10.6,13.671,1.87,0.52,0.011,0.52],[0,"Art_Teal_Mist",10.6,13.678,1.87,0.45,0.008,0.45],[0,"Pearl_Cotton",12.325,15.5,1.625,0.02,0.9,1.395],[0,"Linen_Oatmeal",12.265,14.742,1.615,0.04,0.182,1.405],[0,"Linen_Oatmeal",12.265,16.258,1.615,0.04,0.182,1.405],[0,"Ceiling_Matte",12.295,15.5,3.08,0.09,0.98,0.06],[0,"LED_Warm_3000K",12.33,15.5,3.01,0.015,0.96,0.01],[0,"Textured_Rug",10.75,15.3,0.177,1.15,1.0,0.008],[0,"Dark_Wood",9.0,20.135,0.66,0.7,0.25,0.31],[0,"LED_Warm_3000K",9.0,20.245,0.335,0.62,0.02,0.015],[0,"Statuario_Marble",9.0,20.125,0.995,0.7,0.27,0.025],[0,"Spa_Marble_Tile",9.0,20.125,1.075,0.28,0.18,0.055],[0,"LED_Warm_3000K",9.0,20.375,1.8,0.62,0.01,0.45],[0,"Accent_Metal",9.0,20.35,1.8,0.59,0.015,0.43],[0,"Mirror",9.0,20.335,1.8,0.56,0.01,0.4],[0,"Accent_Metal",9.0,20.275,1.18,0.02,0.05,0.11],[0,"Spa_Marble_Tile",12.295,18.6,0.795,0.09,0.2,0.225],[0,"Spa_Marble_Tile",11.955,18.6,0.38,0.25,0.19,0.21],[0,"Stone_Trim",11.793,19.892,0.2,0.593,0.493,0.03],[0,"Arch_Glass",11.185,19.892,1.195,0.015,0.493,1.025],[0,"Arch_Glass",11.793,19.385,1.195,0.593,0.015,1.025],[0,"Accent_Metal",11.773,19.385,2.215,0.612,0.025,0.025],[1,"Accent_Metal",12.3,19.9,1.17,0.02,0.02,1.25],[1,"Accent_Metal",12.05,19.9,2.39,0.14,0.14,0.03],[0,"Light_Wood",6.25,8.5,3.61,4.75,3.0,0.01],[0,"Main_Wall_Paint",1.875,5.5,5.2,0.375,0.115,1.6],[0,"Main_Wall_Paint",6.25,5.5,6.525,4.0,0.115,0.275],[0,"Arch_Glass",6.25,5.5,4.925,4.0,0.015,1.325],[0,"Window_Frame",6.25,5.5,3.63,4.0,0.05,0.03],[0,"Window_Frame",6.25,5.5,6.22,4.0,0.05,0.03],[0,"Window_Frame",2.28,5.5,4.925,0.03,0.05,1.325],[0,"Window_Frame",10.22,5.5,4.925,0.03,0.05,1.325],[0,"Window_Frame",3.393,5.5,4.925,0.025,0.05,1.325],[0,"Window_Frame",4.536,5.5,4.925,0.025,0.05,1.325],[0,"Window_Frame",5.679,5.5,4.925,0.025,0.05,1.325],[0,"Window_Frame",6.821,5.5,4.925,0.025,0.05,1.325],[0,"Window_Frame",7.964,5.5,4.925,0.025,0.05,1.325],[0,"Window_Frame",9.107,5.5,4.925,0.025,0.05,1.325],[0,"Main_Wall_Paint",10.625,5.5,5.2,0.375,0.115,1.6],[0,"Main_Wall_Paint",2.25,11.5,5.2,0.75,0.115,1.6],[0,"Main_Wall_Paint",3.5,11.5,6.275,0.5,0.115,0.525],[0,"Window_Frame",3.03,11.5,4.675,0.03,0.13,1.075],[0,"Window_Frame",3.97,11.5,4.675,0.03,0.13,1.075],[0,"Window_Frame",3.5,11.5,5.72,0.5,0.13,0.03],[0,"Main_Wall_Paint",5.95,11.5,5.2,1.95,0.115,1.6],[0,"Main_Wall_Paint",8.4,11.5,6.275,0.5,0.115,0.525],[0,"Window_Frame",7.93,11.5,4.675,0.03,0.13,1.075],[0,"Window_Frame",8.87,11.5,4.675,0.03,0.13,1.075],[0,"Window_Frame",8.4,11.5,5.72,0.5,0.13,0.03],[0,"Main_Wall_Paint",9.4,11.5,5.2,0.5,0.115,1.6],[0,"Main_Wall_Paint",10.45,11.5,6.5,0.55,0.115,0.3],[0,"Main_Wall_Paint",1.5,6.25,5.2,0.115,0.75,1.6],[0,"Main_Wall_Paint",1.5,8.5,3.675,0.115,1.5,0.075],[0,"Main_Wall_Paint",1.5,8.5,6.525,0.115,1.5,0.275],[0,"Arch_Glass",1.5,8.5,5.0,0.015,1.5,1.25],[0,"Window_Frame",1.5,8.5,3.78,0.05,1.5,0.03],[0,"Window_Frame",1.5,8.5,6.22,0.05,1.5,0.03],[0,"Window_Frame",1.5,7.03,5.0,0.05,0.03,1.25],[0,"Window_Frame",1.5,9.97,5.0,0.05,0.03,1.25],[0,"Window_Frame",1.5,8.0,5.0,0.05,0.025,1.25],[0,"Window_Frame",1.5,9.0,5.0,0.05,0.025,1.25],[0,"Main_Wall_Paint",1.5,10.75,5.2,0.115,0.75,1.6],[0,"Statuario_Marble",11.01,6.175,3.61,0.01,0.675,0.01],[0,"Statuario_Marble",11.01,9.25,3.61,0.01,2.4,0.01],[0,"Statuario_Marble",11.01,16.075,3.61,0.01,4.425,0.01],[0,"Statuario_Marble",11.703,6.175,3.61,0.683,0.675,0.01],[0,"Statuario_Marble",11.703,16.075,3.61,0.683,4.425,0.01],[0,"Statuario_Marble",12.442,6.175,3.61,0.058,0.675,0.01],[0,"Statuario_Marble",12.442,9.25,3.61,0.058,2.4,0.01],[0,"Statuario_Marble",12.442,16.075,3.61,0.058,4.425,0.01],[0,"Main_Wall_Paint",11.15,5.5,5.2,0.15,0.115,1.6],[0,"Main_Wall_Paint",11.75,5.5,3.675,0.45,0.115,0.075],[0,"Main_Wall_Paint",11.75,5.5,6.525,0.45,0.115,0.275],[0,"Arch_Glass",11.75,5.5,5.0,0.45,0.015,1.25],[0,"Window_Frame",11.75,5.5,3.78,0.45,0.05,0.03],[0,"Window_Frame",11.75,5.5,6.22,0.45,0.05,0.03],[0,"Window_Frame",11.33,5.5,5.0,0.03,0.05,1.25],[0,"Window_Frame",12.17,5.5,5.0,0.03,0.05,1.25],[0,"Main_Wall_Paint",12.35,5.5,5.2,0.15,0.115,1.6],[0,"Main_Wall_Paint",11.175,20.5,5.2,0.175,0.115,1.6],[0,"Main_Wall_Paint",11.75,20.5,4.35,0.4,0.115,0.75],[0,"Main_Wall_Paint",11.75,20.5,6.3,0.4,0.115,0.5],[0,"Arch_Glass",11.75,20.5,5.45,0.4,0.015,0.35],[0,"Window_Frame",11.75,20.5,5.13,0.4,0.05,0.03],[0,"Window_Frame",11.75,20.5,5.77,0.4,0.05,0.03],[0,"Window_Frame",11.38,20.5,5.45,0.03,0.05,0.35],[0,"Window_Frame",12.12,20.5,5.45,0.03,0.05,0.35],[0,"Main_Wall_Paint",12.325,20.5,5.2,0.175,0.115,1.6],[0,"Main_Wall_Paint",12.5,6.7,5.2,0.115,1.2,1.6],[0,"Main_Wall_Paint",12.5,9.0,3.675,0.115,1.1,0.075],[0,"Main_Wall_Paint",12.5,9.0,6.525,0.115,1.1,0.275],[0,"Arch_Glass",12.5,9.0,5.0,0.015,1.1,1.25],[0,"Window_Frame",12.5,9.0,3.78,0.05,1.1,0.03],[0,"Window_Frame",12.5,9.0,6.22,0.05,1.1,0.03],[0,"Window_Frame",12.5,7.93,5.0,0.05,0.03,1.25],[0,"Window_Frame",12.5,10.07,5.0,0.05,0.03,1.25],[0,"Window_Frame",12.5,9.0,5.0,0.05,0.025,1.25],[0,"Main_Wall_Paint",12.5,13.0,5.2,0.115,2.9,1.6],[0,"Main_Wall_Paint",12.5,16.5,4.05,0.115,0.6,0.45],[0,"Main_Wall_Paint",12.5,16.5,6.35,0.115,0.6,0.45],[0,"Arch_Glass",12.5,16.5,5.2,0.015,0.6,0.7],[0,"Window_Frame",12.5,16.5,4.53,0.05,0.6,0.03],[0,"Window_Frame",12.5,16.5,5.87,0.05,0.6,0.03],[0,"Window_Frame",12.5,15.93,5.2,0.05,0.03,0.7],[0,"Window_Frame",12.5,17.07,5.2,0.05,0.03,0.7],[0,"Main_Wall_Paint",12.5,18.8,5.2,0.115,1.7,1.6],[0,"Light_Wood",4.25,14.25,3.61,2.75,2.75,0.01],[0,"Main_Wall_Paint",2.025,17.0,5.2,0.525,0.115,1.6],[0,"Main_Wall_Paint",3.0,17.0,6.275,0.45,0.115,0.525],[0,"Window_Frame",2.58,17.0,4.675,0.03,0.13,1.075],[0,"Window_Frame",3.42,17.0,4.675,0.03,0.13,1.075],[0,"Window_Frame",3.0,17.0,5.72,0.45,0.13,0.03],[0,"Main_Wall_Paint",5.225,17.0,5.2,1.775,0.115,1.6],[0,"Main_Wall_Paint",1.5,12.1,5.2,0.115,0.6,1.6],[0,"Main_Wall_Paint",1.5,13.4,4.05,0.115,0.7,0.45],[0,"Main_Wall_Paint",1.5,13.4,6.35,0.115,0.7,0.45],[0,"Arch_Glass",1.5,13.4,5.2,0.015,0.7,0.7],[0,"Window_Frame",1.5,13.4,4.53,0.05,0.7,0.03],[0,"Window_Frame",1.5,13.4,5.87,0.05,0.7,0.03],[0,"Window_Frame",1.5,12.73,5.2,0.05,0.03,0.7],[0,"Window_Frame",1.5,14.07,5.2,0.05,0.03,0.7],[0,"Window_Frame",1.5,13.4,5.2,0.05,0.025,0.7],[0,"Main_Wall_Paint",1.5,15.55,5.2,0.115,1.45,1.6],[0,"Main_Wall_Paint",7.0,14.25,5.2,0.115,2.75,1.6],[0,"Spa_Marble_Tile",4.25,18.75,3.61,2.75,1.75,0.01],[0,"Main_Wall_Paint",3.5,20.5,5.2,2.0,0.115,1.6],[0,"Main_Wall_Paint",6.0,20.5,4.35,0.5,0.115,0.75],[0,"Main_Wall_Paint",6.0,20.5,6.3,0.5,0.115,0.5],[0,"Arch_Glass",6.0,20.5,5.45,0.5,0.015,0.35],[0,"Window_Frame",6.0,20.5,5.13,0.5,0.05,0.03],[0,"Window_Frame",6.0,20.5,5.77,0.5,0.05,0.03],[0,"Window_Frame",5.53,20.5,5.45,0.03,0.05,0.35],[0,"Window_Frame",6.47,20.5,5.45,0.03,0.05,0.35],[0,"Main_Wall_Paint",6.75,20.5,5.2,0.25,0.115,1.6],[0,"Main_Wall_Paint",1.5,17.75,5.2,0.115,0.75,1.6],[0,"Main_Wall_Paint",1.5,19.0,4.35,0.115,0.5,0.75],[0,"Main_Wall_Paint",1.5,19.0,6.3,0.115,0.5,0.5],[0,"Arch_Glass",1.5,19.0,5.45,0.015,0.5,0.35],[0,"Window_Frame",1.5,19.0,5.13,0.05,0.5,0.03],[0,"Window_Frame",1.5,19.0,5.77,0.05,0.5,0.03],[0,"Window_Frame",1.5,18.53,5.45,0.05,0.03,0.35],[0,"Window_Frame",1.5,19.47,5.45,0.05,0.03,0.35],[0,"Main_Wall_Paint",1.5,20.0,5.2,0.115,0.5,1.6],[0,"Main_Wall_Paint",7.0,18.75,5.2,0.115,1.75,1.6],[0,"Light_Wood",8.45,13.0,3.61,1.45,1.5,0.01],[0,"Main_Wall_Paint",7.475,14.5,5.2,0.475,0.115,1.6],[0,"Main_Wall_Paint",8.4,14.5,6.275,0.45,0.115,0.525],[0,"Window_Frame",7.98,14.5,4.675,0.03,0.13,1.075],[0,"Window_Frame",8.82,14.5,4.675,0.03,0.13,1.075],[0,"Window_Frame",8.4,14.5,5.72,0.45,0.13,0.03],[0,"Main_Wall_Paint",9.375,14.5,5.2,0.525,0.115,1.6],[0,"Main_Wall_Paint",9.9,13.0,5.2,0.115,1.5,1.6],[0,"Statuario_Marble",10.45,13.0,3.61,0.55,1.5,0.01],[0,"Light_Wood",9.0,17.5,3.61,2.0,3.0,0.01],[0,"Main_Wall_Paint",7.1,20.5,5.2,0.1,0.115,1.6],[0,"Main_Wall_Paint",7.9,20.5,3.675,0.7,0.115,0.075],[0,"Main_Wall_Paint",7.9,20.5,6.525,0.7,0.115,0.275],[0,"Arch_Glass",7.9,20.5,5.0,0.7,0.015,1.25],[0,"Window_Frame",7.9,20.5,3.78,0.7,0.05,0.03],[0,"Window_Frame",7.9,20.5,6.22,0.7,0.05,0.03],[0,"Window_Frame",7.23,20.5,5.0,0.03,0.05,1.25],[0,"Window_Frame",8.57,20.5,5.0,0.03,0.05,1.25],[0,"Window_Frame",7.9,20.5,5.0,0.025,0.05,1.25],[0,"Main_Wall_Paint",9.1,20.5,5.2,0.5,0.115,1.6],[0,"Main_Wall_Paint",10.0,20.5,4.35,0.4,0.115,0.75],[0,"Main_Wall_Paint",10.0,20.5,6.3,0.4,0.115,0.5],[0,"Arch_Glass",10.0,20.5,5.45,0.4,0.015,0.35],[0,"Window_Frame",10.0,20.5,5.13,0.4,0.05,0.03],[0,"Window_Frame",10.0,20.5,5.77,0.4,0.05,0.03],[0,"Window_Frame",9.63,20.5,5.45,0.03,0.05,0.35],[0,"Window_Frame",10.37,20.5,5.45,0.03,0.05,0.35],[0,"Main_Wall_Paint",10.7,20.5,5.2,0.3,0.115,1.6],[0,"Main_Wall_Paint",11.0,17.5,5.2,0.115,3.0,1.6],[0,"Main_Wall_Paint",9.0,19.25,5.2,0.115,1.25,1.6],[0,"Main_Wall_Paint",9.3,18.0,5.2,0.3,0.115,1.6],[0,"Main_Wall_Paint",10.0,18.0,6.275,0.4,0.115,0.525],[0,"Window_Frame",9.63,18.0,4.675,0.03,0.13,1.075],[0,"Window_Frame",10.37,18.0,4.675,0.03,0.13,1.075],[0,"Window_Frame",10.0,18.0,5.72,0.4,0.13,0.03],[0,"Main_Wall_Paint",10.7,18.0,5.2,0.3,0.115,1.6],[0,"Spa_Marble_Tile",10.0,19.25,3.61,1.0,1.25,0.01],[0,"Porch_Paver",7.0,3.625,3.61,5.5,1.775,0.01],[0,"Arch_Glass",7.0,1.895,4.485,5.65,0.015,0.365],[0,"Arch_Glass",1.415,3.65,4.485,0.015,1.75,0.365],[0,"Arch_Glass",12.585,3.65,4.485,0.015,1.75,0.365],[0,"Window_Frame",7.0,1.895,4.875,5.65,0.045,0.025],[0,"Primary_Wood",2.04,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",2.26,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",2.48,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",2.7,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",2.92,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",3.14,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",3.36,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",3.58,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",3.8,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",4.02,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",4.24,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",4.46,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",4.68,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",4.9,1.685,5.56,0.04,0.105,1.44],[0,"Primary_Wood",5.12,1.685,5.56,0.04,0.105,1.44],[0,"Window_Frame",3.65,1.68,6.97,1.7,0.12,0.04],[0,"Window_Frame",3.65,1.68,4.13,1.7,0.12,0.03],[0,"Window_Frame",1.975,1.68,5.555,0.025,0.12,1.455],[0,"Window_Frame",5.325,1.68,5.555,0.025,0.12,1.455],[0,"Main_Wall_Paint",9.6,2.4,3.825,2.6,0.3,0.225],[0,"Stone_Trim",9.6,2.4,3.635,2.62,0.32,0.035],[0,"Facade_Cladding",9.6,2.4,4.03,2.625,0.325,0.03],[0,"Window_Frame",9.6,2.4,3.997,2.628,0.328,0.008],[0,"Soil",9.6,2.4,4.06,2.56,0.26,0.01],[2,"Foliage_Fresh",7.25,2.4,4.17,0.246,0.246,0.149],[2,"Foliage_Deep",7.23,2.383,4.257,0.153,0.153,0.12],[2,"Foliage_Deep",8.033,2.4,4.198,0.308,0.308,0.183],[2,"Foliage_Fresh",8.056,2.417,4.305,0.191,0.191,0.148],[2,"Foliage_Fresh",8.817,2.4,4.226,0.287,0.287,0.217],[2,"Foliage_Deep",8.797,2.417,4.353,0.178,0.178,0.176],[2,"Foliage_Deep",9.6,2.4,4.184,0.267,0.267,0.166],[2,"Foliage_Fresh",9.622,2.383,4.281,0.165,0.165,0.134],[2,"Foliage_Fresh",10.383,2.4,4.212,0.246,0.246,0.2],[2,"Foliage_Deep",10.364,2.417,4.329,0.153,0.153,0.162],[2,"Foliage_Deep",11.167,2.4,4.17,0.308,0.308,0.149],[2,"Foliage_Fresh",11.189,2.417,4.257,0.191,0.191,0.12],[2,"Foliage_Fresh",11.95,2.4,4.198,0.287,0.287,0.183],[2,"Foliage_Deep",11.93,2.383,4.305,0.178,0.178,0.148],[0,"Light_Wood",8.8,4.05,4.025,0.6,0.45,0.025],[0,"Dark_Wood",8.28,3.68,3.8,0.04,0.04,0.2],[0,"Dark_Wood",8.28,4.42,3.8,0.04,0.04,0.2],[0,"Dark_Wood",9.32,3.68,3.8,0.04,0.04,0.2],[0,"Dark_Wood",9.32,4.42,3.8,0.04,0.04,0.2],[0,"Linen_Oatmeal",7.85,3.95,3.835,0.25,0.25,0.215],[0,"Linen_Oatmeal",7.85,4.175,4.25,0.25,0.025,0.2],[0,"Linen_Oatmeal",10.25,3.95,3.835,0.25,0.25,0.215],[0,"Linen_Oatmeal",10.25,4.175,4.25,0.25,0.025,0.2],[0,"Ceiling_Matte",6.25,5.92,6.72,4.63,0.3,0.08],[0,"Ceiling_Matte",6.25,11.08,6.72,4.63,0.3,0.08],[0,"Ceiling_Matte",1.92,8.5,6.72,0.3,2.28,0.08],[0,"Ceiling_Matte",10.58,8.5,6.72,0.3,2.28,0.08],[0,"LED_Warm_3000K",6.25,6.2,6.68,4.03,0.02,0.02],[0,"LED_Warm_3000K",6.25,10.8,6.68,4.03,0.02,0.02],[0,"LED_Warm_3000K",2.2,8.5,6.68,0.02,2.28,0.02],[0,"LED_Warm_3000K",10.3,8.5,6.68,0.02,2.28,0.02],[0,"Accent_Metal",6.25,6.21,6.64,4.05,0.01,0.01],[0,"Accent_Metal",6.25,10.79,6.64,4.05,0.01,0.01],[0,"Ceiling_Matte",4.25,11.87,6.72,2.63,0.25,0.08],[0,"Ceiling_Matte",4.25,16.63,6.72,2.63,0.25,0.08],[0,"Ceiling_Matte",1.87,14.25,6.72,0.25,2.13,0.08],[0,"Ceiling_Matte",6.63,14.25,6.72,0.25,2.13,0.08],[0,"LED_Warm_3000K",4.25,12.1,6.68,2.13,0.02,0.02],[0,"LED_Warm_3000K",4.25,16.4,6.68,2.13,0.02,0.02],[0,"LED_Warm_3000K",2.1,14.25,6.68,0.02,2.13,0.02],[0,"LED_Warm_3000K",6.4,14.25,6.68,0.02,2.13,0.02],[0,"Accent_Metal",4.25,12.11,6.64,2.15,0.01,0.01],[0,"Accent_Metal",4.25,16.39,6.64,2.15,0.01,0.01],[0,"Ceiling_Matte",9.0,14.83,6.73,1.88,0.21,0.07],[0,"Ceiling_Matte",9.0,17.67,6.73,1.88,0.21,0.07],[0,"Ceiling_Matte",7.33,16.25,6.73,0.21,1.21,0.07],[0,"Ceiling_Matte",10.67,16.25,6.73,0.21,1.21,0.07],[0,"LED_Warm_3000K",9.0,15.02,6.7,1.46,0.02,0.02],[0,"LED_Warm_3000K",9.0,17.48,6.7,1.46,0.02,0.02],[0,"LED_Warm_3000K",7.52,16.25,6.7,0.02,1.21,0.02],[0,"LED_Warm_3000K",10.48,16.25,6.7,0.02,1.21,0.02],[0,"Accent_Metal",9.0,15.03,6.66,1.48,0.01,0.01],[0,"Accent_Metal",9.0,17.47,6.66,1.48,0.01,0.01],[0,"Accent_Living",6.25,11.372,5.13,1.8,0.013,1.51],[0,"Dark_Wood",6.25,11.348,3.675,1.8,0.011,0.055],[0,"Statuario_Marble",6.25,11.34,5.19,1.1,0.02,1.45],[0,"LED_Warm_3000K",6.25,11.35,5.2,1.12,0.015,1.38],[0,"Light_Wood",4.655,11.33,5.19,0.025,0.025,1.45],[0,"Light_Wood",7.435,11.33,5.19,0.025,0.025,1.45],[0,"Light_Wood",4.745,11.33,5.19,0.025,0.025,1.45],[0,"Light_Wood",7.525,11.33,5.19,0.025,0.025,1.45],[0,"Light_Wood",4.835,11.33,5.19,0.025,0.025,1.45],[0,"Light_Wood",7.615,11.33,5.19,0.025,0.025,1.45],[0,"Light_Wood",4.925,11.33,5.19,0.025,0.025,1.45],[0,"Light_Wood",7.705,11.33,5.19,0.025,0.025,1.45],[0,"Light_Wood",5.015,11.33,5.19,0.025,0.025,1.45],[0,"Light_Wood",7.795,11.33,5.19,0.025,0.025,1.45],[0,"Dark_Wood",6.25,11.135,4.05,1.4,0.21,0.15],[0,"Statuario_Marble",6.25,11.13,4.22,1.42,0.225,0.02],[0,"LED_Warm_3000K",6.25,11.225,3.885,1.3,0.02,0.015],[0,"Matte_Carbon",6.25,11.3,4.97,0.82,0.02,0.39],[0,"Linen_Oatmeal",6.25,8.07,3.89,1.6,0.47,0.15],[0,"Linen_Oatmeal",6.25,7.73,4.27,1.6,0.13,0.23],[0,"Linen_Oatmeal",4.75,8.07,4.16,0.1,0.47,0.12],[0,"Linen_Oatmeal",7.75,8.07,4.16,0.1,0.47,0.12],[0,"Pearl_Cotton",6.25,8.185,4.1,1.4,0.325,0.06],[0,"Accent_Fabric",5.08,7.96,4.31,0.19,0.08,0.15],[0,"Accent_Fabric",7.42,7.96,4.31,0.19,0.08,0.15],[0,"Accent_Metal",4.75,7.68,3.68,0.03,0.03,0.06],[0,"Accent_Metal",4.75,8.42,3.68,0.03,0.03,0.06],[0,"Accent_Metal",7.75,7.68,3.68,0.03,0.03,0.06],[0,"Accent_Metal",7.75,8.42,3.68,0.03,0.03,0.06],[0,"Velvet_Graphite",3.65,9.8,3.91,0.45,0.4,0.17],[0,"Velvet_Graphite",3.275,9.8,4.31,0.075,0.4,0.23],[0,"Accent_Metal",3.65,9.8,3.68,0.4,0.35,0.06],[0,"Statuario_Marble",6.2,9.45,3.975,1.0,0.45,0.025],[0,"Dark_Wood",5.28,9.08,3.785,0.04,0.04,0.165],[0,"Dark_Wood",5.28,9.82,3.785,0.04,0.04,0.165],[0,"Dark_Wood",7.12,9.08,3.785,0.04,0.04,0.165],[0,"Dark_Wood",7.12,9.82,3.785,0.04,0.04,0.165],[0,"Textured_Rug",6.3,9.5,3.629,2.3,1.2,0.009],[1,"Accent_Metal",6.718,9.45,5.96,0.005,0.005,0.68],[1,"Accent_Metal",6.016,9.855,5.96,0.005,0.005,0.68],[1,"Accent_Metal",6.016,9.045,5.96,0.005,0.005,0.68],[1,"Accent_Metal",6.25,9.45,6.6,0.14,0.14,0.04],[0,"Accent_Metal",6.8,9.45,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.8,9.45,5.95,0.035,0.035,0.01],[0,"Accent_Metal",6.767,9.638,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.767,9.638,5.95,0.035,0.035,0.01],[0,"Accent_Metal",6.671,9.804,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.671,9.804,5.95,0.035,0.035,0.01],[0,"Accent_Metal",6.525,9.926,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.525,9.926,5.95,0.035,0.035,0.01],[0,"Accent_Metal",6.346,9.992,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.346,9.992,5.95,0.035,0.035,0.01],[0,"Accent_Metal",6.154,9.992,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.154,9.992,5.95,0.035,0.035,0.01],[0,"Accent_Metal",5.975,9.926,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",5.975,9.926,5.95,0.035,0.035,0.01],[0,"Accent_Metal",5.829,9.804,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",5.829,9.804,5.95,0.035,0.035,0.01],[0,"Accent_Metal",5.733,9.638,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",5.733,9.638,5.95,0.035,0.035,0.01],[0,"Accent_Metal",5.7,9.45,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",5.7,9.45,5.95,0.035,0.035,0.01],[0,"Accent_Metal",5.733,9.262,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",5.733,9.262,5.95,0.035,0.035,0.01],[0,"Accent_Metal",5.829,9.096,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",5.829,9.096,5.95,0.035,0.035,0.01],[0,"Accent_Metal",5.975,8.974,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",5.975,8.974,5.95,0.035,0.035,0.01],[0,"Accent_Metal",6.154,8.908,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.154,8.908,5.95,0.035,0.035,0.01],[0,"Accent_Metal",6.346,8.908,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.346,8.908,5.95,0.035,0.035,0.01],[0,"Accent_Metal",6.525,8.974,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.525,8.974,5.95,0.035,0.035,0.01],[0,"Accent_Metal",6.671,9.096,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.671,9.096,5.95,0.035,0.035,0.01],[0,"Accent_Metal",6.767,9.262,5.985,0.045,0.045,0.025],[0,"LED_Warm_3000K",6.767,9.262,5.95,0.035,0.035,0.01],[0,"Primary_Wood",1.94,8.5,4.345,0.325,0.8,0.025],[0,"Accent_Metal",1.93,7.8,3.97,0.285,0.04,0.35],[0,"Accent_Metal",1.93,9.2,3.97,0.285,0.04,0.35],[0,"Matte_Carbon",1.725,8.5,4.57,0.01,0.3,0.2],[0,"Velvet_Graphite",2.575,8.5,4.065,0.225,0.22,0.025],[0,"Velvet_Graphite",2.805,8.5,4.32,0.025,0.22,0.25],[1,"Accent_Metal",2.58,8.5,3.62,0.03,0.03,0.42],[1,"Facade_Cladding",1.95,6.2,3.62,0.252,0.252,0.588],[1,"Accent_Metal",1.95,6.2,4.166,0.273,0.273,0.07],[1,"Soil",1.95,6.2,4.152,0.224,0.224,0.042],[1,"Foliage_Deep",2.0,6.2,4.152,0.017,0.017,0.77,0.0,-0.28,0.0],[2,"Foliage_Fresh",2.24,6.2,4.862,0.308,0.126,0.056,0.25,0.35,0.0],[1,"Foliage_Deep",1.981,6.239,4.152,0.017,0.017,1.022,0.3596,-0.2868,0.0],[2,"Foliage_Deep",2.131,6.427,5.077,0.308,0.126,0.056,0.25,0.35,0.8976],[1,"Foliage_Deep",1.939,6.249,4.152,0.017,0.017,1.274,0.624,0.1424,0.0],[2,"Foliage_Fresh",1.886,6.483,5.291,0.308,0.126,0.056,0.25,0.35,1.7952],[1,"Foliage_Deep",1.905,6.222,4.152,0.017,0.017,0.77,0.1215,0.2523,0.0],[2,"Foliage_Deep",1.689,6.326,4.862,0.308,0.126,0.056,0.25,0.35,2.6928],[1,"Foliage_Deep",1.905,6.178,4.152,0.017,0.017,1.022,-0.1996,0.4144,0.0],[2,"Foliage_Fresh",1.689,6.074,5.077,0.308,0.126,0.056,0.25,0.35,3.5904],[1,"Foliage_Deep",1.939,6.151,4.152,0.017,0.017,1.274,-0.624,0.1424,0.0],[2,"Foliage_Deep",1.886,5.917,5.291,0.308,0.126,0.056,0.25,0.35,4.488],[1,"Foliage_Deep",1.981,6.161,4.152,0.017,0.017,0.77,-0.2189,-0.1746,0.0],[2,"Foliage_Fresh",2.131,5.973,4.862,0.308,0.126,0.056,0.25,0.35,5.3856],[1,"Facade_Cladding",10.5,6.2,3.62,0.252,0.252,0.588],[1,"Accent_Metal",10.5,6.2,4.166,0.273,0.273,0.07],[1,"Soil",10.5,6.2,4.152,0.224,0.224,0.042],[1,"Foliage_Deep",10.55,6.2,4.152,0.017,0.017,0.77,0.0,-0.28,0.0],[2,"Foliage_Fresh",10.79,6.2,4.862,0.308,0.126,0.056,0.25,0.35,0.0],[1,"Foliage_Deep",10.531,6.239,4.152,0.017,0.017,1.022,0.3596,-0.2868,0.0],[2,"Foliage_Deep",10.681,6.427,5.077,0.308,0.126,0.056,0.25,0.35,0.8976],[1,"Foliage_Deep",10.489,6.249,4.152,0.017,0.017,1.274,0.624,0.1424,0.0],[2,"Foliage_Fresh",10.436,6.483,5.291,0.308,0.126,0.056,0.25,0.35,1.7952],[1,"Foliage_Deep",10.455,6.222,4.152,0.017,0.017,0.77,0.1215,0.2523,0.0],[2,"Foliage_Deep",10.239,6.326,4.862,0.308,0.126,0.056,0.25,0.35,2.6928],[1,"Foliage_Deep",10.455,6.178,4.152,0.017,0.017,1.022,-0.1996,0.4144,0.0],[2,"Foliage_Fresh",10.239,6.074,5.077,0.308,0.126,0.056,0.25,0.35,3.5904],[1,"Foliage_Deep",10.489,6.151,4.152,0.017,0.017,1.274,-0.624,0.1424,0.0],[2,"Foliage_Deep",10.436,5.917,5.291,0.308,0.126,0.056,0.25,0.35,4.488],[1,"Foliage_Deep",10.531,6.161,4.152,0.017,0.017,0.77,-0.2189,-0.1746,0.0],[2,"Foliage_Fresh",10.681,5.973,4.862,0.308,0.126,0.056,0.25,0.35,5.3856],[0,"Dark_Wood",1.835,10.75,4.745,0.215,0.55,1.125],[0,"LED_Warm_3000K",1.7,10.75,4.283,0.02,0.47,0.013],[0,"LED_Warm_3000K",1.7,10.75,4.782,0.02,0.47,0.013],[0,"LED_Warm_3000K",1.7,10.75,5.282,0.02,0.47,0.013],[0,"Accent_Master",5.0,16.873,5.13,1.8,0.012,1.51],[0,"Dark_Wood",5.0,16.849,3.675,1.8,0.011,0.055],[0,"Linen_Oatmeal",5.0,16.833,5.02,1.152,0.027,0.85],[0,"Accent_Metal",5.0,16.803,5.865,1.152,0.008,0.015],[0,"Light_Wood",3.776,16.838,5.11,0.025,0.023,1.37],[0,"Light_Wood",3.686,16.838,5.11,0.025,0.023,1.37],[0,"Light_Wood",3.596,16.838,5.11,0.025,0.023,1.37],[0,"Light_Wood",3.506,16.838,5.11,0.025,0.023,1.37],[0,"Light_Wood",3.416,16.838,5.11,0.025,0.023,1.37],[0,"Light_Wood",6.224,16.838,5.11,0.025,0.023,1.37],[0,"Light_Wood",6.314,16.838,5.11,0.025,0.023,1.37],[0,"Light_Wood",6.404,16.838,5.11,0.025,0.023,1.37],[0,"Light_Wood",6.494,16.838,5.11,0.025,0.023,1.37],[0,"Light_Wood",6.584,16.838,5.11,0.025,0.023,1.37],[0,"Accent_Metal",3.632,16.637,5.735,0.008,0.008,0.765],[0,"Lamp_Warm",3.632,16.635,4.91,0.06,0.06,0.07],[0,"Accent_Metal",3.632,16.635,5.005,0.07,0.07,0.035],[0,"Accent_Metal",6.368,16.637,5.735,0.008,0.008,0.765],[0,"Lamp_Warm",6.368,16.635,4.91,0.06,0.06,0.07],[0,"Accent_Metal",6.368,16.635,5.005,0.07,0.07,0.035],[0,"Primary_Wood",5.0,15.835,3.77,0.9,1.05,0.15],[0,"Stone_Trim",5.0,16.825,4.22,0.95,0.06,0.6],[0,"Pearl_Cotton",5.0,15.79,4.06,0.87,0.975,0.14],[0,"Accent_Fabric",5.0,15.325,4.225,0.87,0.51,0.025],[0,"Pearl_Cotton",4.575,16.46,4.27,0.375,0.225,0.07],[0,"Pearl_Cotton",5.425,16.46,4.27,0.375,0.225,0.07],[0,"Light_Wood",3.825,16.675,3.87,0.225,0.21,0.25],[0,"Light_Wood",6.175,16.675,3.87,0.225,0.21,0.25],[0,"Dark_Wood",5.6,11.915,4.77,1.2,0.3,1.15],[0,"Dark_Wood",5.0,12.221,4.77,0.008,0.006,1.13],[0,"Brushed_Chrome",4.94,12.23,4.77,0.01,0.015,0.15],[0,"Dark_Wood",5.6,12.221,4.77,0.008,0.006,1.13],[0,"Brushed_Chrome",5.54,12.23,4.77,0.01,0.015,0.15],[0,"Dark_Wood",6.2,12.221,4.77,0.008,0.006,1.13],[0,"Brushed_Chrome",6.14,12.23,4.77,0.01,0.015,0.15],[0,"Arch_Glass",5.6,12.21,4.78,1.16,0.015,1.08],[0,"LED_Warm_3000K",5.6,12.17,5.855,1.12,0.015,0.015],[0,"Main_Wall_Paint",5.0,16.775,6.335,0.48,0.11,0.135],[0,"Accent_Metal",6.84,14.4,5.345,0.02,0.675,0.675],[0,"Pearl_Cotton",6.829,14.4,5.345,0.011,0.645,0.645],[0,"Art_Navy_Rust",6.822,14.4,5.345,0.009,0.575,0.575],[0,"Dark_Wood",1.84,13.4,4.22,0.225,0.7,0.15],[0,"Statuario_Marble",1.85,13.4,4.39,0.235,0.72,0.02],[0,"Textured_Rug",4.9,14.45,3.629,1.5,1.15,0.009],[0,"Pearl_Cotton",1.675,13.4,5.075,0.02,0.8,1.395],[0,"Linen_Oatmeal",1.735,12.74,5.065,0.04,0.18,1.405],[0,"Linen_Oatmeal",1.735,14.06,5.065,0.04,0.18,1.405],[0,"Ceiling_Matte",1.705,13.4,6.53,0.09,0.88,0.06],[0,"LED_Warm_3000K",1.67,13.4,6.46,0.015,0.86,0.01],[0,"Facade_Cladding",3.5,20.373,5.21,2.4,0.012,1.59],[0,"Spa_Marble_Tile",2.015,19.0,3.895,0.4,0.8,0.275],[0,"Arch_Glass",2.015,19.0,4.165,0.32,0.72,0.025],[0,"Dark_Wood",3.5,20.135,4.11,1.1,0.25,0.31],[0,"LED_Warm_3000K",3.5,20.245,3.785,1.02,0.02,0.015],[0,"Statuario_Marble",3.5,20.125,4.445,1.1,0.27,0.025],[0,"Spa_Marble_Tile",3.5,20.125,4.525,0.28,0.18,0.055],[0,"LED_Warm_3000K",3.5,20.375,5.25,1.02,0.01,0.45],[0,"Accent_Metal",3.5,20.35,5.25,0.99,0.015,0.43],[0,"Mirror",3.5,20.335,5.25,0.96,0.01,0.4],[0,"Accent_Metal",3.5,20.275,4.63,0.02,0.05,0.11],[0,"Spa_Marble_Tile",6.795,18.2,4.245,0.09,0.2,0.225],[0,"Spa_Marble_Tile",6.455,18.2,3.83,0.25,0.19,0.21],[0,"Stone_Trim",6.293,19.943,3.65,0.592,0.443,0.03],[0,"Arch_Glass",5.685,19.943,4.645,0.015,0.443,1.025],[0,"Arch_Glass",6.293,19.485,4.645,0.592,0.015,1.025],[0,"Accent_Metal",6.272,19.485,5.665,0.612,0.025,0.025],[1,"Accent_Metal",6.8,19.95,4.62,0.02,0.02,1.25],[1,"Accent_Metal",6.55,19.95,5.84,0.16,0.16,0.03],[0,"Accent_Kids",7.128,16.2,5.14,0.013,1.5,1.52],[0,"Dark_Wood",7.152,16.2,3.675,0.011,1.5,0.055],[0,"Accent_Metal",7.149,15.3,5.11,0.008,0.01,1.37],[0,"Accent_Metal",7.149,17.1,5.11,0.008,0.01,1.37],[0,"Light_Wood",9.51,13.0,4.77,0.275,1.1,1.15],[0,"Dark_Wood",9.229,12.633,4.77,0.006,0.008,1.13],[0,"Brushed_Chrome",9.22,12.573,4.77,0.015,0.01,0.15],[0,"Dark_Wood",9.229,13.367,4.77,0.006,0.008,1.13],[0,"Brushed_Chrome",9.22,13.307,4.77,0.015,0.01,0.15],[0,"Primary_Wood",8.115,16.2,3.77,1.0,0.5,0.15],[0,"Stone_Trim",7.175,16.2,4.22,0.06,0.55,0.6],[0,"Pearl_Cotton",8.16,16.2,4.06,0.925,0.47,0.14],[0,"Velvet_Graphite",8.6,16.2,4.225,0.485,0.47,0.025],[0,"Pearl_Cotton",7.54,16.2,4.27,0.225,0.4,0.07],[0,"Light_Wood",7.325,15.425,3.87,0.21,0.225,0.25],[0,"Light_Wood",7.325,16.975,3.87,0.21,0.225,0.25],[0,"Accent_Metal",7.16,16.2,5.445,0.02,0.475,0.475],[0,"Pearl_Cotton",7.171,16.2,5.445,0.011,0.445,0.445],[0,"Art_Teal_Mist",7.178,16.2,5.445,0.009,0.375,0.375],[0,"Primary_Wood",10.585,16.6,4.345,0.3,0.7,0.025],[0,"Accent_Metal",10.585,15.96,3.97,0.28,0.02,0.35],[0,"Accent_Metal",10.585,17.24,3.97,0.28,0.02,0.35],[0,"Light_Wood",10.765,16.6,4.99,0.12,0.65,0.02],[0,"Light_Wood",10.765,16.6,5.39,0.12,0.65,0.02],[0,"Linen_Oatmeal",8.6,16.2,3.629,0.9,1.0,0.009],[0,"Spa_Marble_Tile",10.795,19.5,4.245,0.09,0.2,0.225],[0,"Spa_Marble_Tile",10.455,19.5,3.83,0.25,0.19,0.21],[0,"Pearl_Cotton",7.9,20.325,5.075,0.8,0.02,1.395],[0,"Linen_Oatmeal",7.24,20.265,5.065,0.18,0.04,1.405],[0,"Linen_Oatmeal",8.56,20.265,5.065,0.18,0.04,1.405],[0,"Ceiling_Matte",7.9,20.295,6.53,0.88,0.09,0.06],[0,"LED_Warm_3000K",7.9,20.33,6.46,0.86,0.015,0.01],[0,"Statuario_Marble",10.96,13.325,7.06,0.06,0.025,0.01],[0,"Statuario_Marble",10.96,15.75,7.06,0.06,2.4,0.01],[0,"Statuario_Marble",10.96,19.325,7.06,0.06,1.175,0.01],[0,"Statuario_Marble",11.703,13.325,7.06,0.683,0.025,0.01],[0,"Statuario_Marble",11.703,19.325,7.06,0.683,1.175,0.01],[0,"Statuario_Marble",12.442,13.325,7.06,0.058,0.025,0.01],[0,"Statuario_Marble",12.442,15.75,7.06,0.058,2.4,0.01],[0,"Statuario_Marble",12.442,19.325,7.06,0.058,1.175,0.01],[0,"Main_Wall_Paint",11.7,13.3,8.25,0.8,0.115,1.2],[0,"Main_Wall_Paint",11.7,20.5,8.25,0.8,0.115,1.2],[0,"Main_Wall_Paint",10.9,16.05,8.25,0.115,2.75,1.2],[0,"Main_Wall_Paint",10.9,19.3,9.325,0.115,0.5,0.125],[0,"Window_Frame",10.9,18.83,8.125,0.13,0.03,1.075],[0,"Window_Frame",10.9,19.77,8.125,0.13,0.03,1.075],[0,"Window_Frame",10.9,19.3,9.17,0.13,0.5,0.03],[0,"Main_Wall_Paint",10.9,20.15,8.25,0.115,0.35,1.2],[0,"Main_Wall_Paint",12.5,14.425,8.25,0.115,1.125,1.2],[0,"Main_Wall_Paint",12.5,16.0,7.8,0.115,0.45,0.75],[0,"Main_Wall_Paint",12.5,16.0,9.35,0.115,0.45,0.1],[0,"Arch_Glass",12.5,16.0,8.9,0.015,0.45,0.35],[0,"Window_Frame",12.5,16.0,8.58,0.05,0.45,0.03],[0,"Window_Frame",12.5,16.0,9.22,0.05,0.45,0.03],[0,"Window_Frame",12.5,15.58,8.9,0.05,0.03,0.35],[0,"Window_Frame",12.5,16.42,8.9,0.05,0.03,0.35],[0,"Main_Wall_Paint",12.5,18.475,8.25,0.115,2.025,1.2],[0,"Facade_Cladding",11.7,16.9,9.14,0.85,3.65,0.29],[0,"Stone_Trim",11.7,16.9,9.525,1.0,3.8,0.075],[0,"Window_Frame",11.7,16.9,9.61,1.02,3.82,0.03],[0,"Main_Wall_Paint",11.7,16.9,9.665,1.0,3.8,0.025],[0,"Warm_Limestone",6.25,7.65,7.06,4.65,5.65,0.01],[0,"Warm_Limestone",6.25,13.325,7.06,4.65,0.025,0.01],[0,"Warm_Limestone",6.25,15.75,7.06,4.65,2.4,0.01],[0,"Warm_Limestone",6.25,19.275,7.06,4.65,1.125,0.01],[0,"Warm_Limestone",10.96,7.65,7.06,0.06,5.65,0.01],[0,"Warm_Limestone",11.703,7.65,7.06,0.683,5.65,0.01],[0,"Warm_Limestone",12.393,7.65,7.06,0.008,5.65,0.01],[0,"Window_Frame",2.29,3.09,8.41,0.09,0.09,1.36],[0,"Stone_Trim",2.29,3.09,7.09,0.14,0.14,0.04],[0,"Window_Frame",7.29,3.09,8.41,0.09,0.09,1.36],[0,"Stone_Trim",7.29,3.09,7.09,0.14,0.14,0.04],[0,"Window_Frame",2.29,8.09,8.41,0.09,0.09,1.36],[0,"Stone_Trim",2.29,8.09,7.09,0.14,0.14,0.04],[0,"Window_Frame",7.29,8.09,8.41,0.09,0.09,1.36],[0,"Stone_Trim",7.29,8.09,7.09,0.14,0.14,0.04],[0,"Window_Frame",4.775,3.05,9.85,2.725,0.13,0.1],[0,"Window_Frame",4.775,8.05,9.85,2.725,0.13,0.1],[0,"Window_Frame",2.155,5.55,9.85,0.105,2.37,0.1],[0,"Window_Frame",7.39,5.55,9.85,0.11,2.37,0.1],[0,"LED_Warm_3000K",4.775,3.05,9.735,2.475,0.03,0.015],[0,"LED_Warm_3000K",4.775,8.05,9.735,2.475,0.03,0.015],[0,"Primary_Wood",2.225,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",2.565,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",2.905,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",3.245,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",3.585,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",3.925,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",4.265,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",4.605,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",4.945,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",5.285,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",5.625,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",5.965,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",6.305,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",6.645,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",6.985,5.55,9.955,0.045,2.5,0.045],[0,"Primary_Wood",7.325,5.55,9.955,0.045,2.5,0.045],[0,"Linen_Oatmeal",4.7,7.25,7.34,1.5,0.45,0.15],[0,"Linen_Oatmeal",4.7,7.57,7.72,1.5,0.13,0.23],[0,"Linen_Oatmeal",3.3,7.25,7.61,0.1,0.45,0.12],[0,"Linen_Oatmeal",6.1,7.25,7.61,0.1,0.45,0.12],[0,"Pearl_Cotton",4.7,7.135,7.55,1.3,0.305,0.06],[0,"Accent_Fabric",3.63,7.34,7.76,0.19,0.08,0.15],[0,"Accent_Fabric",5.77,7.34,7.76,0.19,0.08,0.15],[0,"Accent_Metal",3.3,7.62,7.13,0.03,0.03,0.06],[0,"Accent_Metal",3.3,6.92,7.13,0.03,0.03,0.06],[0,"Accent_Metal",6.1,7.62,7.13,0.03,0.03,0.06],[0,"Accent_Metal",6.1,6.92,7.13,0.03,0.03,0.06],[0,"Primary_Wood",4.7,5.8,7.445,0.9,0.5,0.025],[0,"Dark_Wood",3.88,5.38,7.245,0.04,0.04,0.175],[0,"Dark_Wood",3.88,6.22,7.245,0.04,0.04,0.175],[0,"Dark_Wood",5.52,5.38,7.245,0.04,0.04,0.175],[0,"Dark_Wood",5.52,6.22,7.245,0.04,0.04,0.175],[0,"Pearl_Cotton",3.2,3.925,7.34,0.45,0.425,0.15],[0,"Pearl_Cotton",3.2,3.63,7.72,0.45,0.13,0.23],[0,"Pearl_Cotton",2.85,3.925,7.61,0.1,0.425,0.12],[0,"Pearl_Cotton",3.55,3.925,7.61,0.1,0.425,0.12],[0,"Pearl_Cotton",3.2,4.04,7.55,0.25,0.28,0.06],[0,"Accent_Metal",2.85,3.58,7.13,0.03,0.03,0.06],[0,"Accent_Metal",2.85,4.23,7.13,0.03,0.03,0.06],[0,"Accent_Metal",3.55,3.58,7.13,0.03,0.03,0.06],[0,"Accent_Metal",3.55,4.23,7.13,0.03,0.03,0.06],[0,"Pearl_Cotton",6.2,3.925,7.34,0.45,0.425,0.15],[0,"Pearl_Cotton",6.2,3.63,7.72,0.45,0.13,0.23],[0,"Pearl_Cotton",5.85,3.925,7.61,0.1,0.425,0.12],[0,"Pearl_Cotton",6.55,3.925,7.61,0.1,0.425,0.12],[0,"Pearl_Cotton",6.2,4.04,7.55,0.25,0.28,0.06],[0,"Accent_Metal",5.85,3.58,7.13,0.03,0.03,0.06],[0,"Accent_Metal",5.85,4.23,7.13,0.03,0.03,0.06],[0,"Accent_Metal",6.55,3.58,7.13,0.03,0.03,0.06],[0,"Accent_Metal",6.55,4.23,7.13,0.03,0.03,0.06],[0,"Textured_Rug",4.7,5.85,7.078,2.1,1.05,0.008],[0,"Facade_Cladding",2.5,17.8,7.3,0.6,0.6,0.25],[1,"Water_Tank",2.5,17.8,7.55,0.55,0.55,1.3],[1,"Brushed_Chrome",2.5,17.8,8.85,0.3,0.3,0.06],[0,"Facade_Cladding",4.0,17.8,7.3,0.6,0.6,0.25],[1,"Water_Tank",4.0,17.8,7.55,0.55,0.55,1.3],[1,"Brushed_Chrome",4.0,17.8,8.85,0.3,0.3,0.06],[0,"Main_Wall_Paint",8.75,19.9,7.275,1.75,0.3,0.225],[0,"Stone_Trim",8.75,19.9,7.085,1.77,0.32,0.035],[0,"Facade_Cladding",8.75,19.9,7.48,1.775,0.325,0.03],[0,"Window_Frame",8.75,19.9,7.448,1.778,0.328,0.007],[0,"Soil",8.75,19.9,7.51,1.71,0.26,0.01],[2,"Foliage_Fresh",7.25,19.9,7.62,0.246,0.246,0.149],[2,"Foliage_Deep",7.23,19.883,7.707,0.153,0.153,0.12],[2,"Foliage_Deep",7.85,19.9,7.648,0.308,0.308,0.183],[2,"Foliage_Fresh",7.872,19.917,7.755,0.191,0.191,0.148],[2,"Foliage_Fresh",8.45,19.9,7.676,0.287,0.287,0.217],[2,"Foliage_Deep",8.43,19.917,7.803,0.178,0.178,0.176],[2,"Foliage_Deep",9.05,19.9,7.634,0.267,0.267,0.166],[2,"Foliage_Fresh",9.072,19.883,7.731,0.165,0.165,0.134],[2,"Foliage_Fresh",9.65,19.9,7.662,0.246,0.246,0.2],[2,"Foliage_Deep",9.63,19.917,7.779,0.153,0.153,0.162],[2,"Foliage_Deep",10.25,19.9,7.62,0.308,0.308,0.149],[2,"Foliage_Fresh",10.272,19.917,7.707,0.191,0.191,0.12],[0,"Main_Wall_Paint",2.025,12.5,7.275,0.275,2.5,0.225],[0,"Stone_Trim",2.025,12.5,7.085,0.295,2.52,0.035],[0,"Facade_Cladding",2.025,12.5,7.48,0.3,2.525,0.03],[0,"Window_Frame",2.025,12.5,7.448,0.303,2.528,0.007],[0,"Soil",2.025,12.5,7.51,0.235,2.46,0.01],[2,"Foliage_Fresh",2.025,10.25,7.62,0.246,0.246,0.149],[2,"Foliage_Deep",2.005,10.233,7.707,0.153,0.153,0.12],[2,"Foliage_Deep",2.025,11.375,7.648,0.308,0.308,0.183],[2,"Foliage_Fresh",2.047,11.392,7.755,0.191,0.191,0.148],[2,"Foliage_Fresh",2.025,12.5,7.676,0.287,0.287,0.217],[2,"Foliage_Deep",2.005,12.517,7.803,0.178,0.178,0.176],[2,"Foliage_Deep",2.025,13.625,7.634,0.267,0.267,0.166],[2,"Foliage_Fresh",2.047,13.608,7.731,0.165,0.165,0.134],[2,"Foliage_Fresh",2.025,14.75,7.662,0.246,0.246,0.2],[2,"Foliage_Deep",2.005,14.767,7.779,0.153,0.153,0.162],[0,"Main_Wall_Paint",10.35,2.6,7.275,1.75,0.3,0.225],[0,"Stone_Trim",10.35,2.6,7.085,1.77,0.32,0.035],[0,"Facade_Cladding",10.35,2.6,7.48,1.775,0.325,0.03],[0,"Window_Frame",10.35,2.6,7.448,1.778,0.328,0.007],[0,"Soil",10.35,2.6,7.51,1.71,0.26,0.01],[2,"Foliage_Fresh",8.85,2.6,7.62,0.246,0.246,0.149],[2,"Foliage_Deep",8.83,2.583,7.707,0.153,0.153,0.12],[2,"Foliage_Deep",9.6,2.6,7.648,0.308,0.308,0.183],[2,"Foliage_Fresh",9.622,2.617,7.755,0.191,0.191,0.148],[2,"Foliage_Fresh",10.35,2.6,7.676,0.287,0.287,0.217],[2,"Foliage_Deep",10.33,2.617,7.803,0.178,0.178,0.176],[2,"Foliage_Deep",11.1,2.6,7.634,0.267,0.267,0.166],[2,"Foliage_Fresh",11.122,2.583,7.731,0.165,0.165,0.134],[2,"Foliage_Fresh",11.85,2.6,7.662,0.246,0.246,0.2],[2,"Foliage_Deep",11.83,2.617,7.779,0.153,0.153,0.162],[1,"Window_Frame",2.6,2.5,7.05,0.07,0.07,0.55],[1,"Lamp_Warm",2.6,2.5,7.6,0.075,0.075,0.05],[1,"Window_Frame",6.8,2.5,7.05,0.07,0.07,0.55],[1,"Lamp_Warm",6.8,2.5,7.6,0.075,0.075,0.05],[1,"Window_Frame",9.5,9.0,7.05,0.07,0.07,0.55],[1,"Lamp_Warm",9.5,9.0,7.6,0.075,0.075,0.05],[1,"Window_Frame",9.5,15.0,7.05,0.07,0.07,0.55],[1,"Lamp_Warm",9.5,15.0,7.6,0.075,0.075,0.05],[1,"Window_Frame",2.6,12.0,7.05,0.07,0.07,0.55],[1,"Lamp_Warm",2.6,12.0,7.6,0.075,0.075,0.05],[1,"Lamp_Warm",2.9,5.5,9.85,0.06,0.06,0.05],[1,"Lamp_Warm",4.3,5.5,9.85,0.06,0.06,0.05],[1,"Lamp_Warm",5.7,5.5,9.85,0.06,0.06,0.05],[1,"Lamp_Warm",7.1,5.5,9.85,0.06,0.06,0.05],[0,"Primary_Wood",4.0,21.85,0.27,1.0,0.25,0.23],[0,"Light_Wood",4.0,22.085,0.725,1.0,0.035,0.225],[0,"Dark_Wood",6.9,21.8,0.41,0.7,0.5,0.37],[1,"Window_Frame",6.9,21.8,0.04,0.03,0.03,2.26],[1,"Linen_Oatmeal",6.9,21.8,2.3,1.4,1.4,0.15],[1,"Window_Frame",9.1,1.2,0.03,0.06,0.06,0.57],[1,"Lamp_Warm",9.1,1.2,0.6,0.065,0.065,0.06],[1,"Window_Frame",10.5,1.2,0.03,0.06,0.06,0.57],[1,"Lamp_Warm",10.5,1.2,0.6,0.065,0.065,0.06],[1,"Window_Frame",9.1,2.8,0.03,0.06,0.06,0.57],[1,"Lamp_Warm",9.1,2.8,0.6,0.065,0.065,0.06],[1,"Window_Frame",10.5,2.8,0.03,0.06,0.06,0.57],[1,"Lamp_Warm",10.5,2.8,0.6,0.065,0.065,0.06],[1,"Window_Frame",6.5,3.0,0.03,0.06,0.06,0.57],[1,"Lamp_Warm",6.5,3.0,0.6,0.065,0.065,0.06],[1,"Window_Frame",3.5,6.4,0.03,0.06,0.06,0.57],[1,"Lamp_Warm",3.5,6.4,0.6,0.065,0.065,0.06],[0,"Lamp_Warm",3.0,8.0,3.333,0.3,0.3,0.018],[0,"Lamp_Warm",5.6,11.4,3.333,0.3,0.3,0.018],[0,"Lamp_Warm",6.4,7.3,3.333,0.3,0.3,0.018],[0,"Lamp_Warm",10.0,9.5,3.333,0.3,0.3,0.018],[0,"Lamp_Warm",3.6,18.4,3.333,0.3,0.3,0.018],[0,"Lamp_Warm",6.2,15.8,3.333,0.3,0.3,0.018],[0,"Lamp_Warm",10.2,15.5,3.333,0.3,0.3,0.018],[0,"Lamp_Warm",10.2,19.0,3.333,0.3,0.3,0.018],[0,"Lamp_Warm",3.0,7.8,6.783,0.3,0.3,0.018],[0,"Lamp_Warm",6.3,9.6,6.783,0.3,0.3,0.018],[0,"Lamp_Warm",9.0,7.5,6.783,0.3,0.3,0.018],[0,"Lamp_Warm",4.2,14.2,6.783,0.3,0.3,0.018],[0,"Lamp_Warm",4.2,19.0,6.783,0.3,0.3,0.018],[0,"Lamp_Warm",9.0,13.0,6.783,0.3,0.3,0.018],[0,"Lamp_Warm",8.6,16.8,6.783,0.3,0.3,0.018],[0,"Lamp_Warm",10.0,19.3,6.783,0.3,0.3,0.018],[0,"Lamp_Warm",11.75,9.0,6.783,0.3,0.3,0.018],[0,"Lamp_Warm",11.75,16.0,6.783,0.3,0.3,0.018],[0,"Lamp_Warm",11.7,16.9,9.433,0.3,0.3,0.018],[1,"Matte_Carbon",3.6,14.9,2.45,0.006,0.006,0.9],[2,"Lamp_Warm",3.6,14.9,2.45,0.13,0.13,0.1],[1,"Matte_Carbon",4.4,14.9,2.45,0.006,0.006,0.9],[2,"Lamp_Warm",4.4,14.9,2.45,0.13,0.13,0.1],[1,"Matte_Carbon",5.2,14.9,2.45,0.006,0.006,0.9],[2,"Lamp_Warm",5.2,14.9,2.45,0.13,0.13,0.1],[1,"Matte_Carbon",3.5,16.85,2.55,0.006,0.006,0.8],[2,"Lamp_Warm",3.5,16.85,2.55,0.13,0.13,0.1],[1,"Matte_Carbon",4.45,16.85,2.55,0.006,0.006,0.8],[2,"Lamp_Warm",4.45,16.85,2.55,0.13,0.13,0.1],[1,"Matte_Carbon",5.4,16.85,2.55,0.006,0.006,0.8],[2,"Lamp_Warm",5.4,16.85,2.55,0.13,0.13,0.1],[0,"Lamp_Warm",4.81,6.15,3.31,3.19,0.03,0.02],[0,"Lamp_Warm",6.31,5.65,6.76,4.69,0.03,0.02],[1,"Lamp_Warm",2.0,2.6,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",2.0,5.0,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",3.9,2.6,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",3.9,5.0,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",5.8,2.6,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",5.8,5.0,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",7.7,2.6,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",7.7,5.0,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",9.6,2.6,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",9.6,5.0,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",11.5,2.6,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",11.5,5.0,3.32,0.07,0.07,0.03],[1,"Lamp_Warm",2.8,3.7,6.77,0.07,0.07,0.03],[1,"Lamp_Warm",5.5,3.7,6.77,0.07,0.07,0.03],[1,"Lamp_Warm",8.2,3.7,6.77,0.07,0.07,0.03],[1,"Lamp_Warm",10.9,3.7,6.77,0.07,0.07,0.03]],"themes":{"TRAVERTINE_CHAMPAGNE":{"Main_Wall_Paint":[0.93,0.9,0.85],"Soft_Wall_Paint":[0.87,0.83,0.77],"Facade_Cladding":[0.18,0.15,0.14],"Stone_Trim":[0.81,0.75,0.67],"Primary_Wood":[0.42,0.27,0.16],"Light_Wood":[0.66,0.51,0.36],"Dark_Wood":[0.16,0.11,0.08],"Window_Frame":[0.09,0.08,0.07],"Accent_Metal":[0.88,0.74,0.44],"Accent_Living":[0.38,0.32,0.28],"Accent_Master":[0.18,0.27,0.25],"Accent_Guest":[0.58,0.51,0.44],"Accent_Kids":[0.34,0.44,0.48],"Porch_Paver":[0.4,0.37,0.34],"Accent_Fabric":[0.52,0.33,0.25]},"TERRACOTTA_CREAM":{"Main_Wall_Paint":[0.95,0.91,0.84],"Soft_Wall_Paint":[0.9,0.85,0.77],"Facade_Cladding":[0.64,0.32,0.22],"Stone_Trim":[0.74,0.64,0.52],"Primary_Wood":[0.56,0.34,0.18],"Light_Wood":[0.72,0.5,0.3],"Dark_Wood":[0.24,0.15,0.09],"Window_Frame":[0.08,0.07,0.06],"Accent_Metal":[0.84,0.68,0.38],"Accent_Living":[0.58,0.33,0.24],"Accent_Master":[0.34,0.44,0.36],"Accent_Guest":[0.66,0.55,0.44],"Accent_Kids":[0.42,0.56,0.62],"Porch_Paver":[0.62,0.54,0.45],"Accent_Fabric":[0.68,0.34,0.22]},"ROYAL_NAVY_WHITE":{"Main_Wall_Paint":[0.97,0.97,0.98],"Soft_Wall_Paint":[0.88,0.9,0.93],"Facade_Cladding":[0.11,0.18,0.3],"Stone_Trim":[0.58,0.61,0.66],"Primary_Wood":[0.6,0.42,0.24],"Light_Wood":[0.78,0.62,0.42],"Dark_Wood":[0.18,0.14,0.11],"Window_Frame":[0.06,0.07,0.09],"Accent_Metal":[0.86,0.72,0.42],"Accent_Living":[0.14,0.22,0.35],"Accent_Master":[0.24,0.32,0.44],"Accent_Guest":[0.52,0.56,0.62],"Accent_Kids":[0.32,0.48,0.64],"Porch_Paver":[0.48,0.5,0.55],"Accent_Fabric":[0.16,0.26,0.42]},"OLIVE_SANDSTONE":{"Main_Wall_Paint":[0.94,0.92,0.87],"Soft_Wall_Paint":[0.87,0.85,0.79],"Facade_Cladding":[0.24,0.31,0.22],"Stone_Trim":[0.73,0.68,0.58],"Primary_Wood":[0.46,0.33,0.2],"Light_Wood":[0.66,0.53,0.36],"Dark_Wood":[0.2,0.14,0.09],"Window_Frame":[0.1,0.11,0.09],"Accent_Metal":[0.78,0.66,0.42],"Accent_Living":[0.28,0.36,0.26],"Accent_Master":[0.36,0.42,0.34],"Accent_Guest":[0.62,0.58,0.48],"Accent_Kids":[0.46,0.54,0.44],"Porch_Paver":[0.58,0.55,0.47],"Accent_Fabric":[0.3,0.4,0.28]},"CHAMPAGNE_MOCHA":{"Main_Wall_Paint":[0.96,0.94,0.91],"Soft_Wall_Paint":[0.89,0.86,0.81],"Facade_Cladding":[0.32,0.24,0.19],"Stone_Trim":[0.75,0.69,0.62],"Primary_Wood":[0.48,0.34,0.22],"Light_Wood":[0.7,0.56,0.42],"Dark_Wood":[0.18,0.12,0.09],"Window_Frame":[0.1,0.08,0.07],"Accent_Metal":[0.88,0.75,0.46],"Accent_Living":[0.38,0.29,0.24],"Accent_Master":[0.44,0.36,0.3],"Accent_Guest":[0.64,0.58,0.51],"Accent_Kids":[0.54,0.46,0.4],"Porch_Paver":[0.55,0.49,0.43],"Accent_Fabric":[0.42,0.31,0.24]},"CHARCOAL_TEAK":{"Main_Wall_Paint":[0.96,0.96,0.96],"Soft_Wall_Paint":[0.88,0.88,0.89],"Facade_Cladding":[0.18,0.19,0.21],"Stone_Trim":[0.58,0.59,0.61],"Primary_Wood":[0.52,0.32,0.16],"Light_Wood":[0.68,0.48,0.28],"Dark_Wood":[0.18,0.12,0.08],"Window_Frame":[0.07,0.07,0.08],"Accent_Metal":[0.84,0.7,0.4],"Accent_Living":[0.24,0.26,0.29],"Accent_Master":[0.3,0.34,0.38],"Accent_Guest":[0.5,0.52,0.54],"Accent_Kids":[0.36,0.46,0.54],"Porch_Paver":[0.42,0.43,0.45],"Accent_Fabric":[0.48,0.28,0.16]},"COASTAL_SANTORINI":{"Main_Wall_Paint":[0.97,0.98,0.99],"Soft_Wall_Paint":[0.91,0.94,0.97],"Facade_Cladding":[0.16,0.42,0.68],"Stone_Trim":[0.8,0.76,0.68],"Primary_Wood":[0.64,0.52,0.38],"Light_Wood":[0.78,0.68,0.54],"Dark_Wood":[0.28,0.24,0.2],"Window_Frame":[0.1,0.16,0.24],"Accent_Metal":[0.78,0.8,0.84],"Accent_Living":[0.2,0.48,0.72],"Accent_Master":[0.36,0.56,0.66],"Accent_Guest":[0.74,0.68,0.58],"Accent_Kids":[0.32,0.64,0.78],"Porch_Paver":[0.72,0.7,0.66],"Accent_Fabric":[0.18,0.45,0.7]},"EMERALD_MARBLE":{"Main_Wall_Paint":[0.95,0.95,0.93],"Soft_Wall_Paint":[0.88,0.9,0.87],"Facade_Cladding":[0.1,0.3,0.24],"Stone_Trim":[0.68,0.69,0.68],"Primary_Wood":[0.42,0.28,0.16],"Light_Wood":[0.62,0.48,0.32],"Dark_Wood":[0.16,0.11,0.08],"Window_Frame":[0.06,0.09,0.08],"Accent_Metal":[0.86,0.72,0.38],"Accent_Living":[0.12,0.36,0.28],"Accent_Master":[0.18,0.32,0.28],"Accent_Guest":[0.62,0.64,0.58],"Accent_Kids":[0.3,0.52,0.46],"Porch_Paver":[0.54,0.56,0.54],"Accent_Fabric":[0.14,0.4,0.3]},"BLUSH_TRAVERTINE":{"Main_Wall_Paint":[0.96,0.93,0.9],"Soft_Wall_Paint":[0.91,0.86,0.83],"Facade_Cladding":[0.68,0.44,0.42],"Stone_Trim":[0.82,0.74,0.66],"Primary_Wood":[0.62,0.46,0.32],"Light_Wood":[0.78,0.64,0.48],"Dark_Wood":[0.3,0.2,0.16],"Window_Frame":[0.14,0.11,0.11],"Accent_Metal":[0.85,0.64,0.54],"Accent_Living":[0.66,0.42,0.42],"Accent_Master":[0.56,0.42,0.46],"Accent_Guest":[0.76,0.64,0.58],"Accent_Kids":[0.74,0.54,0.58],"Porch_Paver":[0.74,0.66,0.6],"Accent_Fabric":[0.68,0.4,0.42]},"MIDNIGHT_COPPER":{"Main_Wall_Paint":[0.88,0.89,0.9],"Soft_Wall_Paint":[0.78,0.8,0.83],"Facade_Cladding":[0.14,0.16,0.21],"Stone_Trim":[0.46,0.47,0.5],"Primary_Wood":[0.46,0.24,0.14],"Light_Wood":[0.64,0.4,0.24],"Dark_Wood":[0.14,0.09,0.07],"Window_Frame":[0.05,0.05,0.07],"Accent_Metal":[0.8,0.46,0.28],"Accent_Living":[0.2,0.24,0.3],"Accent_Master":[0.48,0.28,0.2],"Accent_Guest":[0.36,0.38,0.42],"Accent_Kids":[0.28,0.36,0.48],"Porch_Paver":[0.4,0.41,0.44],"Accent_Fabric":[0.72,0.38,0.22]},"SCANDI_SAGE":{"Main_Wall_Paint":[0.97,0.97,0.95],"Soft_Wall_Paint":[0.91,0.92,0.88],"Facade_Cladding":[0.48,0.58,0.48],"Stone_Trim":[0.78,0.78,0.74],"Primary_Wood":[0.72,0.6,0.44],"Light_Wood":[0.84,0.74,0.58],"Dark_Wood":[0.28,0.24,0.18],"Window_Frame":[0.12,0.13,0.12],"Accent_Metal":[0.76,0.72,0.62],"Accent_Living":[0.46,0.58,0.48],"Accent_Master":[0.42,0.5,0.46],"Accent_Guest":[0.68,0.7,0.62],"Accent_Kids":[0.54,0.66,0.6],"Porch_Paver":[0.7,0.7,0.66],"Accent_Fabric":[0.42,0.54,0.44]},"OBSIDIAN_GOLD":{"Main_Wall_Paint":[0.86,0.86,0.85],"Soft_Wall_Paint":[0.74,0.74,0.73],"Facade_Cladding":[0.11,0.12,0.14],"Stone_Trim":[0.42,0.42,0.44],"Primary_Wood":[0.34,0.22,0.13],"Light_Wood":[0.54,0.38,0.24],"Dark_Wood":[0.1,0.08,0.07],"Window_Frame":[0.04,0.04,0.05],"Accent_Metal":[0.9,0.74,0.3],"Accent_Living":[0.16,0.17,0.2],"Accent_Master":[0.22,0.2,0.18],"Accent_Guest":[0.44,0.42,0.4],"Accent_Kids":[0.26,0.3,0.36],"Porch_Paver":[0.32,0.33,0.35],"Accent_Fabric":[0.76,0.6,0.24]},"TUSCAN_SIENNA":{"Main_Wall_Paint":[0.96,0.92,0.85],"Soft_Wall_Paint":[0.9,0.84,0.74],"Facade_Cladding":[0.61,0.29,0.18],"Stone_Trim":[0.8,0.71,0.56],"Primary_Wood":[0.54,0.32,0.16],"Light_Wood":[0.74,0.54,0.34],"Dark_Wood":[0.22,0.13,0.08],"Window_Frame":[0.12,0.09,0.07],"Accent_Metal":[0.84,0.66,0.36],"Accent_Living":[0.62,0.34,0.22],"Accent_Master":[0.48,0.36,0.26],"Accent_Guest":[0.72,0.62,0.48],"Accent_Kids":[0.58,0.46,0.34],"Porch_Paver":[0.64,0.54,0.42],"Accent_Fabric":[0.64,0.3,0.18]},"MILAN_GREIGE":{"Main_Wall_Paint":[0.92,0.9,0.87],"Soft_Wall_Paint":[0.85,0.82,0.78],"Facade_Cladding":[0.43,0.4,0.36],"Stone_Trim":[0.74,0.71,0.67],"Primary_Wood":[0.46,0.36,0.26],"Light_Wood":[0.68,0.58,0.46],"Dark_Wood":[0.22,0.18,0.15],"Window_Frame":[0.11,0.1,0.1],"Accent_Metal":[0.82,0.74,0.56],"Accent_Living":[0.46,0.42,0.38],"Accent_Master":[0.38,0.36,0.34],"Accent_Guest":[0.64,0.6,0.56],"Accent_Kids":[0.52,0.54,0.52],"Porch_Paver":[0.56,0.53,0.5],"Accent_Fabric":[0.44,0.38,0.34]},"KYOTO_WALNUT":{"Main_Wall_Paint":[0.95,0.93,0.89],"Soft_Wall_Paint":[0.88,0.85,0.79],"Facade_Cladding":[0.29,0.21,0.15],"Stone_Trim":[0.72,0.68,0.6],"Primary_Wood":[0.38,0.24,0.14],"Light_Wood":[0.62,0.46,0.3],"Dark_Wood":[0.16,0.1,0.06],"Window_Frame":[0.08,0.07,0.06],"Accent_Metal":[0.78,0.66,0.44],"Accent_Living":[0.34,0.26,0.2],"Accent_Master":[0.28,0.32,0.26],"Accent_Guest":[0.6,0.56,0.48],"Accent_Kids":[0.42,0.46,0.38],"Porch_Paver":[0.52,0.48,0.42],"Accent_Fabric":[0.38,0.28,0.2]},"DUBAI_SAND_GOLD":{"Main_Wall_Paint":[0.97,0.95,0.89],"Soft_Wall_Paint":[0.92,0.88,0.8],"Facade_Cladding":[0.72,0.58,0.32],"Stone_Trim":[0.84,0.78,0.66],"Primary_Wood":[0.58,0.42,0.24],"Light_Wood":[0.78,0.64,0.44],"Dark_Wood":[0.26,0.18,0.1],"Window_Frame":[0.14,0.12,0.09],"Accent_Metal":[0.92,0.78,0.42],"Accent_Living":[0.66,0.54,0.36],"Accent_Master":[0.54,0.44,0.32],"Accent_Guest":[0.76,0.7,0.58],"Accent_Kids":[0.62,0.56,0.44],"Porch_Paver":[0.72,0.66,0.54],"Accent_Fabric":[0.68,0.52,0.28]},"PARISIAN_PEARL":{"Main_Wall_Paint":[0.97,0.97,0.96],"Soft_Wall_Paint":[0.91,0.91,0.92],"Facade_Cladding":[0.35,0.39,0.44],"Stone_Trim":[0.78,0.79,0.81],"Primary_Wood":[0.56,0.44,0.32],"Light_Wood":[0.76,0.66,0.54],"Dark_Wood":[0.22,0.18,0.15],"Window_Frame":[0.12,0.13,0.15],"Accent_Metal":[0.86,0.76,0.48],"Accent_Living":[0.4,0.44,0.5],"Accent_Master":[0.48,0.5,0.56],"Accent_Guest":[0.7,0.71,0.74],"Accent_Kids":[0.56,0.62,0.7],"Porch_Paver":[0.64,0.65,0.68],"Accent_Fabric":[0.38,0.42,0.5]},"VENETIAN_BURGUNDY":{"Main_Wall_Paint":[0.96,0.93,0.9],"Soft_Wall_Paint":[0.89,0.84,0.81],"Facade_Cladding":[0.4,0.14,0.17],"Stone_Trim":[0.76,0.7,0.66],"Primary_Wood":[0.44,0.26,0.16],"Light_Wood":[0.66,0.48,0.34],"Dark_Wood":[0.18,0.1,0.08],"Window_Frame":[0.09,0.06,0.06],"Accent_Metal":[0.86,0.7,0.4],"Accent_Living":[0.44,0.18,0.22],"Accent_Master":[0.34,0.18,0.22],"Accent_Guest":[0.64,0.54,0.5],"Accent_Kids":[0.5,0.34,0.38],"Porch_Paver":[0.56,0.5,0.48],"Accent_Fabric":[0.48,0.16,0.2]},"NORDIC_SLATE":{"Main_Wall_Paint":[0.94,0.95,0.96],"Soft_Wall_Paint":[0.86,0.89,0.91],"Facade_Cladding":[0.22,0.27,0.33],"Stone_Trim":[0.66,0.7,0.74],"Primary_Wood":[0.66,0.54,0.38],"Light_Wood":[0.82,0.72,0.58],"Dark_Wood":[0.24,0.2,0.16],"Window_Frame":[0.08,0.1,0.12],"Accent_Metal":[0.78,0.8,0.82],"Accent_Living":[0.26,0.34,0.4],"Accent_Master":[0.32,0.38,0.44],"Accent_Guest":[0.58,0.62,0.66],"Accent_Kids":[0.42,0.52,0.6],"Porch_Paver":[0.54,0.58,0.62],"Accent_Fabric":[0.24,0.32,0.4]},"MALIBU_DRIFTWOOD":{"Main_Wall_Paint":[0.98,0.96,0.94],"Soft_Wall_Paint":[0.92,0.89,0.85],"Facade_Cladding":[0.61,0.52,0.42],"Stone_Trim":[0.82,0.77,0.7],"Primary_Wood":[0.68,0.56,0.42],"Light_Wood":[0.82,0.72,0.58],"Dark_Wood":[0.34,0.26,0.2],"Window_Frame":[0.16,0.14,0.12],"Accent_Metal":[0.82,0.74,0.58],"Accent_Living":[0.56,0.48,0.4],"Accent_Master":[0.48,0.54,0.56],"Accent_Guest":[0.74,0.68,0.62],"Accent_Kids":[0.58,0.66,0.68],"Porch_Paver":[0.72,0.68,0.62],"Accent_Fabric":[0.52,0.44,0.36]},"FOREST_PINE_IVORY":{"Main_Wall_Paint":[0.96,0.95,0.93],"Soft_Wall_Paint":[0.89,0.88,0.84],"Facade_Cladding":[0.12,0.24,0.17],"Stone_Trim":[0.7,0.7,0.64],"Primary_Wood":[0.48,0.32,0.18],"Light_Wood":[0.68,0.52,0.34],"Dark_Wood":[0.18,0.12,0.08],"Window_Frame":[0.07,0.1,0.08],"Accent_Metal":[0.84,0.72,0.4],"Accent_Living":[0.16,0.3,0.22],"Accent_Master":[0.22,0.32,0.26],"Accent_Guest":[0.58,0.6,0.52],"Accent_Kids":[0.36,0.48,0.38],"Porch_Paver":[0.52,0.54,0.48],"Accent_Fabric":[0.18,0.32,0.22]},"AMALFI_CITRUS":{"Main_Wall_Paint":[0.98,0.96,0.91],"Soft_Wall_Paint":[0.93,0.9,0.82],"Facade_Cladding":[0.76,0.53,0.22],"Stone_Trim":[0.84,0.78,0.66],"Primary_Wood":[0.6,0.42,0.22],"Light_Wood":[0.78,0.62,0.38],"Dark_Wood":[0.26,0.18,0.1],"Window_Frame":[0.12,0.11,0.09],"Accent_Metal":[0.88,0.74,0.38],"Accent_Living":[0.72,0.52,0.26],"Accent_Master":[0.42,0.56,0.54],"Accent_Guest":[0.76,0.7,0.56],"Accent_Kids":[0.46,0.64,0.66],"Porch_Paver":[0.74,0.68,0.56],"Accent_Fabric":[0.74,0.5,0.22]},"PETROL_TEAL_STONE":{"Main_Wall_Paint":[0.95,0.96,0.96],"Soft_Wall_Paint":[0.87,0.9,0.91],"Facade_Cladding":[0.11,0.29,0.33],"Stone_Trim":[0.68,0.72,0.74],"Primary_Wood":[0.5,0.34,0.2],"Light_Wood":[0.7,0.54,0.36],"Dark_Wood":[0.18,0.12,0.08],"Window_Frame":[0.06,0.1,0.11],"Accent_Metal":[0.86,0.72,0.42],"Accent_Living":[0.14,0.35,0.4],"Accent_Master":[0.2,0.36,0.42],"Accent_Guest":[0.58,0.64,0.66],"Accent_Kids":[0.32,0.54,0.6],"Porch_Paver":[0.52,0.56,0.58],"Accent_Fabric":[0.14,0.38,0.42]},"GRAPHITE_CONCRETE":{"Main_Wall_Paint":[0.85,0.86,0.87],"Soft_Wall_Paint":[0.74,0.75,0.77],"Facade_Cladding":[0.15,0.16,0.18],"Stone_Trim":[0.54,0.55,0.57],"Primary_Wood":[0.44,0.28,0.16],"Light_Wood":[0.64,0.46,0.3],"Dark_Wood":[0.14,0.1,0.08],"Window_Frame":[0.05,0.05,0.06],"Accent_Metal":[0.76,0.78,0.8],"Accent_Living":[0.22,0.24,0.26],"Accent_Master":[0.26,0.28,0.3],"Accent_Guest":[0.46,0.48,0.5],"Accent_Kids":[0.34,0.38,0.42],"Porch_Paver":[0.38,0.39,0.41],"Accent_Fabric":[0.32,0.34,0.38]},"ESPRESSO_CREAM":{"Main_Wall_Paint":[0.96,0.94,0.91],"Soft_Wall_Paint":[0.89,0.85,0.8],"Facade_Cladding":[0.22,0.14,0.1],"Stone_Trim":[0.76,0.7,0.62],"Primary_Wood":[0.38,0.22,0.12],"Light_Wood":[0.62,0.44,0.28],"Dark_Wood":[0.14,0.08,0.05],"Window_Frame":[0.08,0.06,0.05],"Accent_Metal":[0.88,0.74,0.44],"Accent_Living":[0.28,0.18,0.14],"Accent_Master":[0.36,0.26,0.2],"Accent_Guest":[0.62,0.54,0.46],"Accent_Kids":[0.48,0.38,0.3],"Porch_Paver":[0.5,0.44,0.38],"Accent_Fabric":[0.34,0.22,0.15]},"SAHARA_OCHRE":{"Main_Wall_Paint":[0.96,0.94,0.89],"Soft_Wall_Paint":[0.9,0.86,0.78],"Facade_Cladding":[0.66,0.44,0.2],"Stone_Trim":[0.8,0.72,0.58],"Primary_Wood":[0.54,0.36,0.18],"Light_Wood":[0.74,0.56,0.36],"Dark_Wood":[0.24,0.16,0.09],"Window_Frame":[0.11,0.09,0.07],"Accent_Metal":[0.84,0.68,0.38],"Accent_Living":[0.64,0.44,0.24],"Accent_Master":[0.5,0.38,0.26],"Accent_Guest":[0.72,0.64,0.5],"Accent_Kids":[0.56,0.48,0.36],"Porch_Paver":[0.66,0.58,0.46],"Accent_Fabric":[0.68,0.44,0.2]},"PLUM_CASHMERE":{"Main_Wall_Paint":[0.96,0.94,0.95],"Soft_Wall_Paint":[0.89,0.86,0.88],"Facade_Cladding":[0.31,0.18,0.26],"Stone_Trim":[0.76,0.72,0.74],"Primary_Wood":[0.46,0.32,0.24],"Light_Wood":[0.68,0.54,0.44],"Dark_Wood":[0.18,0.12,0.14],"Window_Frame":[0.1,0.07,0.09],"Accent_Metal":[0.86,0.74,0.48],"Accent_Living":[0.36,0.22,0.3],"Accent_Master":[0.42,0.28,0.36],"Accent_Guest":[0.64,0.58,0.6],"Accent_Kids":[0.54,0.42,0.52],"Porch_Paver":[0.56,0.52,0.54],"Accent_Fabric":[0.4,0.22,0.34]},"OCEAN_COBALT":{"Main_Wall_Paint":[0.96,0.97,0.99],"Soft_Wall_Paint":[0.88,0.91,0.96],"Facade_Cladding":[0.11,0.24,0.48],"Stone_Trim":[0.7,0.74,0.8],"Primary_Wood":[0.58,0.42,0.26],"Light_Wood":[0.76,0.62,0.44],"Dark_Wood":[0.2,0.15,0.11],"Window_Frame":[0.07,0.1,0.16],"Accent_Metal":[0.84,0.86,0.9],"Accent_Living":[0.16,0.3,0.56],"Accent_Master":[0.24,0.38,0.58],"Accent_Guest":[0.62,0.68,0.76],"Accent_Kids":[0.34,0.52,0.74],"Porch_Paver":[0.56,0.6,0.66],"Accent_Fabric":[0.16,0.32,0.6]},"BRONZE_LIMESTONE":{"Main_Wall_Paint":[0.94,0.92,0.88],"Soft_Wall_Paint":[0.86,0.83,0.77],"Facade_Cladding":[0.36,0.27,0.2],"Stone_Trim":[0.76,0.71,0.63],"Primary_Wood":[0.46,0.32,0.2],"Light_Wood":[0.68,0.54,0.38],"Dark_Wood":[0.2,0.14,0.1],"Window_Frame":[0.11,0.09,0.07],"Accent_Metal":[0.82,0.64,0.4],"Accent_Living":[0.4,0.32,0.24],"Accent_Master":[0.34,0.3,0.26],"Accent_Guest":[0.64,0.58,0.5],"Accent_Kids":[0.5,0.46,0.4],"Porch_Paver":[0.58,0.52,0.46],"Accent_Fabric":[0.44,0.32,0.22]},"ALABASTER_ONYX":{"Main_Wall_Paint":[0.99,0.99,0.98],"Soft_Wall_Paint":[0.92,0.92,0.91],"Facade_Cladding":[0.08,0.08,0.09],"Stone_Trim":[0.72,0.72,0.71],"Primary_Wood":[0.48,0.34,0.22],"Light_Wood":[0.7,0.56,0.42],"Dark_Wood":[0.12,0.1,0.09],"Window_Frame":[0.04,0.04,0.05],"Accent_Metal":[0.88,0.76,0.44],"Accent_Living":[0.14,0.14,0.16],"Accent_Master":[0.22,0.22,0.24],"Accent_Guest":[0.58,0.58,0.56],"Accent_Kids":[0.38,0.42,0.46],"Porch_Paver":[0.44,0.44,0.45],"Accent_Fabric":[0.18,0.18,0.2]}},"tour":[[1,[-10.0,-14.0,6.0],[7.0,8.0,3.8]],[65,[18.5,-13.0,5.2],[7.0,8.0,3.8]],[120,[9.8,-3.0,2.0],[9.8,7.5,1.8]],[165,[9.8,7.5,1.8],[4.2,8.8,1.4]],[215,[4.8,10.4,1.8],[3.5,6.2,1.4]],[265,[4.8,13.8,1.8],[4.8,19.5,1.4]],[315,[10.2,6.8,1.8],[11.7,11.6,3.6]],[365,[11.7,11.8,4.9],[10.8,12.6,4.7]],[415,[8.5,8.6,5.3],[5.8,10.8,4.8]],[460,[10.5,12.7,5.3],[11.7,18.2,7.4]],[510,[11.7,18.2,8.4],[9.2,19.2,8.3]],[555,[8.6,12.8,8.9],[4.7,5.8,8.2]],[600,[-11.0,-14.5,12.0],[7.0,10.0,4.5]]],"doors":[[9.8,6.0,1.2,0.7,0.027,1.05],[9.4,13.5,1.2,0.425,0.027,1.05],[9.3,17.5,1.2,0.375,0.027,1.05],[3.5,11.5,4.65,0.45,0.027,1.05],[8.4,11.5,4.65,0.45,0.027,1.05],[3.0,17.0,4.65,0.4,0.027,1.05],[8.4,14.5,4.65,0.4,0.027,1.05],[10.0,18.0,4.65,0.35,0.027,1.05],[10.9,19.3,8.1,0.027,0.45,1.05]]};
+
+window.addEventListener('load', () => {
+  const container = document.getElementById('viewport');
+  const scene = new THREE.Scene();
+
+  const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 350);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  container.appendChild(renderer.domElement);
+
+  const b2t = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+  // 1. Lightweight Sky Reflection Map (PMREM) applied selectively to reflective surfaces
+  function buildEnvMap() {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0.0, '#1e3a5f');
+    g.addColorStop(0.42, '#5a7ea6');
+    g.addColorStop(0.52, '#f5c28b');
+    g.addColorStop(0.60, '#3a332e');
+    g.addColorStop(1.0, '#18181b');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = 'rgba(255, 240, 210, 0.95)';
+    ctx.beginPath(); ctx.arc(64, 46, 18, 0, Math.PI * 2); ctx.fill();
+    const tex = new THREE.CanvasTexture(c);
+    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 20, 14), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })));
+    const rt = pmrem.fromScene(envScene, 0.03);
+    pmrem.dispose();
+    return rt.texture;
+  }
+  const ENV_TEX = buildEnvMap();
+
+  // Procedural Sky Dome
+  const skyCanvas = document.createElement('canvas');
+  skyCanvas.width = 16; skyCanvas.height = 256;
+  const skyCtx = skyCanvas.getContext('2d');
+  const skyTex = new THREE.CanvasTexture(skyCanvas);
+  scene.add(new THREE.Mesh(
+    new THREE.SphereGeometry(170, 24, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+  ));
+  function updateSkyCanvas(topCol, midCol, horCol) {
+    const g = skyCtx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0.0, '#' + topCol.getHexString());
+    g.addColorStop(0.46, '#' + midCol.getHexString());
+    g.addColorStop(0.54, '#' + horCol.getHexString());
+    g.addColorStop(1.0, '#' + topCol.getHexString());
+    skyCtx.fillStyle = g; skyCtx.fillRect(0, 0, 16, 256);
+    skyTex.needsUpdate = true;
+  }
+
+  // 2. Real-World Procedural PBR Textures
+  function makeProceduralTex(type, repX = 2, repY = 2) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    if (type === 'stone') {
+      ctx.fillStyle = '#f2f2f2'; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 3) {
+        const v = 228 + Math.floor(Math.sin(y * 0.14) * 10 + (Math.random() - 0.5) * 14);
+        ctx.fillStyle = `rgb(${v},${v},${v - 2})`; ctx.fillRect(0, y, 256, 3);
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.06)'; ctx.lineWidth = 1;
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(256, i * 64); ctx.stroke(); }
+    } else if (type === 'wood') {
+      ctx.fillStyle = '#e8e8e8'; ctx.fillRect(0, 0, 256, 256);
+      for (let x = 0; x < 256; x += 2) {
+        const v = 212 + Math.floor(Math.sin(x * 0.25) * 18 + (Math.random() - 0.5) * 16);
+        ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(x, 0, 2, 256);
+      }
+    } else if (type === 'marble') {
+      ctx.fillStyle = '#fafafa'; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(130, 125, 118, 0.24)';
+      for (let v = 0; v < 9; v++) {
+        ctx.lineWidth = 1 + Math.random() * 2.2;
+        ctx.beginPath(); let x = Math.random() * 256, y = 0; ctx.moveTo(x, y);
+        for (let s = 1; s <= 12; s++) { x += (Math.random() - 0.45) * 34; y = s * 22; ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
+    } else if (type === 'asphalt') {
+      ctx.fillStyle = '#d4d4d8'; ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 2800; i++) {
+        const v = 165 + Math.floor(Math.random() * 75);
+        ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+    } else if (type === 'paver') {
+      ctx.fillStyle = '#e5e5e5'; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 3;
+      for (let r = 0; r < 4; r++) {
+        const y = r * 64; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+        const off = (r % 2) * 32;
+        for (let col = 0; col < 5; col++) {
+          const x = (col * 64 + off) % 256;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 64); ctx.stroke();
+        }
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repX, repY);
+    return tex;
+  }
+
+  const TEX_STONE = makeProceduralTex('stone', 3, 2);
+  const TEX_WOOD = makeProceduralTex('wood', 2, 4);
+  const TEX_MARBLE = makeProceduralTex('marble', 2, 2);
+  const TEX_ASPHALT = makeProceduralTex('asphalt', 6, 3);
+  const TEX_PAVER = makeProceduralTex('paver', 4, 4);
+
+  const geoBox = new THREE.BoxGeometry(2, 2, 2);
+  const geoCyl = new THREE.CylinderGeometry(1, 1, 1, 24);
+  geoCyl.translate(0, 0.5, 0);
+  geoCyl.rotateX(Math.PI / 2);
+  const geoSph = new THREE.SphereGeometry(1, 16, 12);
+  const GEOS = [geoBox, geoCyl, geoSph];
+
+  // Build PBR Materials
+  const matMap = {};
+  const emissiveMats = [];
+  for (const [name, m] of Object.entries(HOUSE_DATA.mats)) {
+    const [r, g, b, rough, metal, alpha, er, eg, eb, estr] = m;
+    const isGlass = alpha < 0.99;
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(r, g, b),
+      roughness: isGlass ? 0.05 : rough,
+      metalness: isGlass ? 0.14 : metal,
+      transparent: isGlass,
+      opacity: isGlass ? 0.30 : alpha,
+      side: isGlass ? THREE.DoubleSide : THREE.FrontSide,
+      depthWrite: !isGlass,
+      envMapIntensity: isGlass ? 1.8 : (metal > 0.5 ? 1.5 : 0.8),
+    });
+    if (name === 'Main_Wall_Paint' || name === 'Stone_Trim' || name === 'Warm_Limestone') mat.map = TEX_STONE;
+    else if (name === 'Primary_Wood' || name === 'Light_Wood' || name === 'Dark_Wood') mat.map = TEX_WOOD;
+    else if (name === 'Statuario_Marble' || name === 'Spa_Marble_Tile') { mat.map = TEX_MARBLE; mat.roughness = 0.09; mat.envMap = ENV_TEX; mat.envMapIntensity = 1.1; }
+    else if (name === 'Real_Asphalt') { mat.map = TEX_ASPHALT; mat.roughness = 0.70; }
+    else if (name === 'Porch_Paver' || name === 'Concrete_Paver') mat.map = TEX_PAVER;
+    if (isGlass || name === 'Mirror' || name === 'Accent_Metal' || name === 'Brushed_Chrome') mat.envMap = ENV_TEX;
+    if (estr > 0) {
+      mat.emissive = new THREE.Color(er, eg, eb);
+      mat.emissiveIntensity = estr;
+      emissiveMats.push({ mat, base: estr });
+    }
+    matMap[name] = mat;
+  }
+
+  // Extra Architectural, Western Bath & Luxury Automotive Materials
+  matMap.Solar_Glass = new THREE.MeshStandardMaterial({ color: 0x0f2442, roughness: 0.08, metalness: 0.85, envMap: ENV_TEX, envMapIntensity: 1.6 });
+  matMap.Ceramic_White = new THREE.MeshStandardMaterial({ color: 0xf8f9fb, roughness: 0.10, metalness: 0.05, envMap: ENV_TEX, envMapIntensity: 0.9 });
+  matMap.Appliance_Steel = new THREE.MeshStandardMaterial({ color: 0xc8cdd4, roughness: 0.20, metalness: 0.90, envMap: ENV_TEX, envMapIntensity: 1.5 });
+  matMap.AC_White = new THREE.MeshStandardMaterial({ color: 0xf3f5f8, roughness: 0.30, metalness: 0.08 });
+  matMap.Travertine_Fluted = new THREE.MeshStandardMaterial({ color: 0xe6dccb, map: TEX_STONE, roughness: 0.48 });
+  matMap.Boucle_Cream = new THREE.MeshStandardMaterial({ color: 0xefe9df, roughness: 0.94, metalness: 0.0 });
+  matMap.Towel_Linen = new THREE.MeshStandardMaterial({ color: 0xf4efe8, roughness: 0.92 });
+  matMap.Sheer_Curtain = new THREE.MeshStandardMaterial({ color: 0xf9f6f0, roughness: 0.85, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false });
+  matMap.Slate_Deck = new THREE.MeshStandardMaterial({ color: 0x2e3138, map: TEX_PAVER, roughness: 0.58, metalness: 0.1 });
+  matMap.Onyx_Backlit = new THREE.MeshStandardMaterial({ color: 0xf6e2c6, map: TEX_MARBLE, roughness: 0.12, emissive: new THREE.Color(1.0, 0.78, 0.46), emissiveIntensity: 0.9 });
+  emissiveMats.push({ mat: matMap.Onyx_Backlit, base: 0.9 });
+  matMap.Fire_Ember = new THREE.MeshStandardMaterial({ color: 0xff6b2b, roughness: 0.3, emissive: new THREE.Color(1.0, 0.42, 0.1), emissiveIntensity: 1.8 });
+  emissiveMats.push({ mat: matMap.Fire_Ember, base: 1.8 });
+
+  // BMW M5 (Mineral Grey) + Mercedes-Benz S-Class AMG (Obsidian Pearl White) Materials
+  matMap.BMW_Paint = new THREE.MeshStandardMaterial({ color: 0x3b4452, metalness: 0.88, roughness: 0.14, envMap: ENV_TEX, envMapIntensity: 1.9 });
+  matMap.Benz_Paint = new THREE.MeshStandardMaterial({ color: 0xf2f4f8, metalness: 0.55, roughness: 0.12, envMap: ENV_TEX, envMapIntensity: 1.8 });
+  matMap.Car_Glass = new THREE.MeshStandardMaterial({ color: 0x0a121c, metalness: 0.25, roughness: 0.05, transparent: true, opacity: 0.80, envMap: ENV_TEX, envMapIntensity: 2.0 });
+  matMap.Car_Tire = new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.86, metalness: 0.04 });
+  matMap.Car_Rim = new THREE.MeshStandardMaterial({ color: 0xdce1e8, metalness: 0.96, roughness: 0.14, envMap: ENV_TEX, envMapIntensity: 1.8 });
+  matMap.BMW_Caliper = new THREE.MeshStandardMaterial({ color: 0x1652c7, metalness: 0.5, roughness: 0.25 });
+  matMap.AMG_Caliper = new THREE.MeshStandardMaterial({ color: 0xc91a1a, metalness: 0.5, roughness: 0.25 });
+  matMap.Car_Trim = new THREE.MeshStandardMaterial({ color: 0x090a0c, metalness: 0.75, roughness: 0.18, envMap: ENV_TEX, envMapIntensity: 1.4 });
+  matMap.Car_DRL = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xeef6ff), emissiveIntensity: 2.2, roughness: 0.1 });
+  emissiveMats.push({ mat: matMap.Car_DRL, base: 2.2 });
+  matMap.Car_Tail_LED = new THREE.MeshStandardMaterial({ color: 0xd91818, emissive: new THREE.Color(0xff1e1e), emissiveIntensity: 1.9, roughness: 0.15 });
+  emissiveMats.push({ mat: matMap.Car_Tail_LED, base: 1.9 });
+
+  const houseRoot = new THREE.Group();
+  houseRoot.rotation.x = -Math.PI / 2;
+  scene.add(houseRoot);
+
+  const allHouseMeshes = [];
+  function registerMesh(mesh, zPos) {
+    mesh.userData.zLevel = zPos;
+    allHouseMeshes.push(mesh);
+  }
+
+  for (const rec of HOUSE_DATA.objs) {
+    const [kind, mname, lx, ly, lz, sx, sy, sz] = rec;
+    const mat = matMap[mname];
+    const mesh = new THREE.Mesh(GEOS[kind], mat);
+    mesh.position.set(lx, ly, lz);
+    mesh.scale.set(sx, sy, sz);
+    if (rec.length === 11) mesh.rotation.set(rec[8], rec[9], rec[10], 'XYZ');
+    const isTrans = mat.transparent;
+    mesh.castShadow = !isTrans && lz < 11;
+    mesh.receiveShadow = true;
+    houseRoot.add(mesh);
+    registerMesh(mesh, lz);
+  }
+
+  function addPart(kind, matKey, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, parent = houseRoot) {
+    const mat = matMap[matKey] || matMap.Brushed_Chrome;
+    const mesh = new THREE.Mesh(GEOS[kind], mat);
+    mesh.position.set(x, y, z);
+    mesh.scale.set(sx, sy, sz);
+    if (rx || ry || rz) mesh.rotation.set(rx, ry, rz, 'XYZ');
+    mesh.castShadow = !mat.transparent;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    if (parent === houseRoot) registerMesh(mesh, z);
+    return mesh;
+  }
+
+  // =========================================================================
+  // 3. PROPER HINGED OPEN-MODEL DOORS (All 9 Doors — Pivot Smoothly Open/Closed)
+  // =========================================================================
+  const hingedDoors = [];
+  let doorsOpen = true; // Open model by default so you can see & glide through every doorway!
+
+  for (const [dx, dy, dz, dsx, dsy, dsz] of HOUSE_DATA.doors) {
+    const alongX = dsx >= dsy;
+    const width = (alongX ? dsx : dsy) * 2;
+    const thick = (alongX ? dsy : dsx) * 2;
+    const height = dsz * 2;
+
+    // Hinge pivot placed at the left jamb edge
+    const pivot = new THREE.Group();
+    pivot.position.set(alongX ? dx - dsx : dx, alongX ? dy : dy - dsy, dz);
+    pivot.userData.zLevel = dz;
+    houseRoot.add(pivot);
+    allHouseMeshes.push(pivot);
+
+    // Door leaf offset from hinge
+    const leaf = new THREE.Mesh(geoBox, matMap.Primary_Wood);
+    leaf.position.set(alongX ? dsx : 0, alongX ? 0 : dsy, 0);
+    leaf.scale.set(dsx, dsy, dsz);
+    leaf.castShadow = true;
+    leaf.receiveShadow = true;
+    pivot.add(leaf);
+
+    // Recessed architectural brass inlay trim on door face
+    const trim = new THREE.Mesh(geoBox, matMap.Accent_Metal);
+    trim.position.set(alongX ? dsx * 0.35 : 0, alongX ? 0 : dsy * 0.35, 0);
+    trim.scale.set(alongX ? 0.014 : dsx + 0.004, alongX ? dsy + 0.004 : 0.014, dsz * 0.86);
+    pivot.add(trim);
+
+    // Brass lever handles on both sides near latch edge
+    const handleDist = width - 0.12;
+    for (const side of [-1, 1]) {
+      const hBase = new THREE.Mesh(geoBox, matMap.Accent_Metal);
+      hBase.position.set(alongX ? handleDist : side * (thick * 0.5 + 0.03), alongX ? side * (thick * 0.5 + 0.03) : handleDist, -0.10);
+      hBase.scale.set(alongX ? 0.065 : 0.015, alongX ? 0.015 : 0.065, 0.016);
+      pivot.add(hBase);
+    }
+
+    // 3 Brass Butt Hinges on pivot edge
+    for (const hz of [-0.72, 0.0, 0.72]) {
+      const h = new THREE.Mesh(geoCyl, matMap.Accent_Metal);
+      h.position.set(0, 0, hz - 0.04);
+      h.scale.set(0.014, 0.014, 0.08);
+      pivot.add(h);
+    }
+
+    const openAngle = alongX ? 1.28 : -1.28; // ~73 degrees clean inward swing
+    pivot.rotation.z = openAngle;
+    hingedDoors.push({ pivot, openAngle });
+  }
+
+  // =========================================================================
+  // 4. SCULPTED BMW M5 + MERCEDES-BENZ S-CLASS INSIDE THE 2-CAR PARKING BAY
+  //    (Aligned side-by-side at x=2.95 & x=5.65, y=3.55, facing front -Y!)
+  // =========================================================================
+  function buildLuxurySedan(brand, px, py, pz, yawRad) {
+    const isBMW = (brand === 'BMW');
+    const car = new THREE.Group();
+    car.position.set(px, py, pz);
+    car.rotation.z = yawRad;
+    car.scale.set(0.88, 0.92, 0.92); // exact fit inside covered 2-car bay (length ~4.25m, width ~1.82m)
+    car.userData.zLevel = pz;
+    houseRoot.add(car);
+    allHouseMeshes.push(car);
+
+    const paintMat = isBMW ? matMap.BMW_Paint : matMap.Benz_Paint;
+    const calMat = isBMW ? matMap.BMW_Caliper : matMap.AMG_Caliper;
+
+    // Sculpted side profile (X = -2.4..+2.4, Y = height 0.24..1.44)
+    const bodyShape = new THREE.Shape();
+    bodyShape.moveTo(-2.38, 0.25);
+    bodyShape.lineTo(-2.42, 0.49);
+    bodyShape.quadraticCurveTo(-2.40, 0.78, -2.24, 0.84);
+    bodyShape.lineTo(-1.10, 0.94);
+    bodyShape.lineTo(-0.34, 1.40);
+    bodyShape.quadraticCurveTo(0.32, isBMW ? 1.45 : 1.47, 0.98, 1.38);
+    bodyShape.lineTo(1.82, 1.02);
+    bodyShape.lineTo(2.34, 0.97);
+    bodyShape.quadraticCurveTo(2.44, 0.74, 2.38, 0.34);
+    bodyShape.lineTo(2.12, 0.25);
+    bodyShape.lineTo(-2.38, 0.25);
+
+    const extrudeGeo = new THREE.ExtrudeGeometry(bodyShape, {
+      depth: 1.66, bevelEnabled: true, bevelThickness: 0.11, bevelSize: 0.08, bevelSegments: 4
+    });
+    extrudeGeo.translate(0, 0, -0.83);
+    extrudeGeo.rotateX(Math.PI / 2);
+    const bodyMesh = new THREE.Mesh(extrudeGeo, paintMat);
+    bodyMesh.castShadow = true; bodyMesh.receiveShadow = true;
+    car.add(bodyMesh);
+
+    // Tapered Glass Cabin
+    const glassShape = new THREE.Shape();
+    glassShape.moveTo(-1.00, 0.95);
+    glassShape.lineTo(-0.30, 1.37);
+    glassShape.quadraticCurveTo(0.32, 1.41, 0.94, 1.34);
+    glassShape.lineTo(1.74, 1.00);
+    glassShape.lineTo(-1.00, 0.95);
+    const glassGeo = new THREE.ExtrudeGeometry(glassShape, {
+      depth: 1.40, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.03, bevelSegments: 2
+    });
+    glassGeo.translate(0, 0, -0.70);
+    glassGeo.rotateX(Math.PI / 2);
+    car.add(new THREE.Mesh(glassGeo, matMap.Car_Glass));
+
+    // Side Trim, B-Pillars & Diffuser
+    addPart(0, 'Car_Trim', 0.16, 0.74, 1.17, 0.04, 0.015, 0.19, 0, 0, 0, car);
+    addPart(0, 'Car_Trim', 0.16, -0.74, 1.17, 0.04, 0.015, 0.19, 0, 0, 0, car);
+    addPart(0, isBMW ? 'Car_Trim' : 'Car_Rim', 0.0, 0.93, 0.24, 1.30, 0.035, 0.035, 0, 0, 0, car);
+    addPart(0, isBMW ? 'Car_Trim' : 'Car_Rim', 0.0, -0.93, 0.24, 1.30, 0.035, 0.035, 0, 0, 0, car);
+    addPart(0, 'Car_Trim', -2.42, 0.0, 0.25, 0.09, 0.85, 0.035, 0, 0, 0, car);
+    addPart(0, 'Car_Trim', 2.39, 0.0, 0.30, 0.08, 0.82, 0.085, 0, 0, 0, car);
+
+    if (isBMW) {
+      // Iconic BMW Double Kidney Grille + Roundel + Twin Angel Eyes
+      for (const side of [-0.21, 0.21]) {
+        addPart(0, 'Car_Trim', -2.45, side, 0.67, 0.04, 0.17, 0.12, 0, 0, 0, car);
+        for (let sl = -2; sl <= 2; sl++) addPart(0, 'Car_Rim', -2.48, side + sl * 0.052, 0.67, 0.012, 0.008, 0.10, 0, 0, 0, car);
+      }
+      addPart(1, 'Car_Rim', -2.33, 0.0, 0.84, 0.048, 0.048, 0.012, 0, 0.15, 0, car);
+      addPart(1, 'BMW_Caliper', -2.33, 0.0, 0.85, 0.032, 0.032, 0.008, 0, 0.15, 0, car);
+      for (const side of [-0.64, 0.64]) {
+        addPart(0, 'Car_Trim', -2.41, side, 0.71, 0.06, 0.21, 0.072, 0, 0, side > 0 ? -0.18 : 0.18, car);
+        addPart(0, 'Car_DRL', -2.45, side - 0.055, 0.70, 0.02, 0.075, 0.03, 0, 0, side > 0 ? -0.18 : 0.18, car);
+        addPart(0, 'Car_DRL', -2.45, side + 0.065, 0.70, 0.02, 0.075, 0.03, 0, 0, side > 0 ? -0.18 : 0.18, car);
+      }
+      addPart(0, 'Car_Trim', 2.33, 0.0, 1.00, 0.05, 0.70, 0.02, 0, 0, 0, car);
+      for (const ey of [-0.56, -0.44, 0.44, 0.56]) addPart(1, 'Car_Rim', 2.41, ey, 0.29, 0.042, 0.042, 0.12, 0, Math.PI / 2, 0, car);
+    } else {
+      // Iconic Mercedes-Benz Wide Panamericana Grille + 3-Pointed Star Emblem + LED Brow
+      addPart(0, 'Car_Trim', -2.45, 0.0, 0.65, 0.04, 0.42, 0.15, 0, 0, 0, car);
+      addPart(0, 'Car_Rim', -2.47, 0.0, 0.79, 0.015, 0.43, 0.014, 0, 0, 0, car);
+      addPart(0, 'Car_Rim', -2.47, 0.0, 0.51, 0.015, 0.41, 0.014, 0, 0, 0, car);
+      for (let sl = -4; sl <= 4; sl++) addPart(0, 'Car_Rim', -2.475, sl * 0.08, 0.65, 0.01, 0.008, 0.13, 0, 0, 0, car);
+      // Chrome Central Ring + 3-Pointed Mercedes Star
+      addPart(1, 'Car_Rim', -2.49, 0.0, 0.65, 0.11, 0.11, 0.016, 0, Math.PI / 2, 0, car);
+      addPart(1, 'Car_Trim', -2.50, 0.0, 0.65, 0.09, 0.09, 0.012, 0, Math.PI / 2, 0, car);
+      for (let k = 0; k < 3; k++) {
+        const ang = (k * Math.PI * 2) / 3 + Math.PI / 2;
+        addPart(0, 'Car_Rim', -2.51, Math.cos(ang) * 0.042, 0.65 + Math.sin(ang) * 0.042, 0.008, 0.042, 0.01, ang, 0, 0, car);
+      }
+      // Sleek Mercedes Horizontal LED Brow Headlights
+      for (const side of [-0.66, 0.66]) {
+        addPart(0, 'Car_Trim', -2.41, side, 0.72, 0.05, 0.22, 0.068, 0, 0, side > 0 ? -0.14 : 0.14, car);
+        addPart(0, 'Car_DRL', -2.45, side, 0.74, 0.018, 0.20, 0.022, 0, 0, side > 0 ? -0.14 : 0.14, car);
+      }
+      // Chrome Rear Trunk Strip + Dual Trapezoid AMG Exhausts
+      addPart(0, 'Car_Rim', 2.42, 0.0, 0.82, 0.015, 0.62, 0.014, 0, 0, 0, car);
+      for (const ey of [-0.54, 0.54]) addPart(0, 'Car_Rim', 2.41, ey, 0.29, 0.06, 0.12, 0.045, 0, 0, 0, car);
+    }
+
+    // Side Mirrors + Wrap-around LED Taillights
+    for (const side of [-0.90, 0.90]) {
+      addPart(0, isBMW ? 'BMW_Paint' : 'Benz_Paint', -0.56, side, 1.01, 0.085, 0.11, 0.052, 0, 0, 0, car);
+      addPart(0, 'Car_Trim', -0.56, side * 0.88, 0.98, 0.04, 0.08, 0.024, 0, 0, 0, car);
+    }
+    for (const side of [-0.64, 0.64]) {
+      addPart(0, 'Car_Tail_LED', 2.42, side, 0.79, 0.028, 0.24, 0.052, 0, 0, 0, car);
+    }
+
+    // 4 Realistic Low-Profile Alloy Wheels + Calipers
+    for (const [wx, wy] of [[-1.44, -0.89], [-1.44, 0.89], [1.44, -0.89], [1.44, 0.89]]) {
+      const wg = new THREE.Group();
+      wg.position.set(wx, wy, 0.34);
+      car.add(wg);
+      const dir = wy > 0 ? 1 : -1;
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.25, 24), matMap.Car_Tire);
+      tire.castShadow = true; wg.add(tire);
+      wg.add(new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.26, 20), matMap.Car_Trim));
+      wg.add(new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.275, 14), matMap.Car_Rim));
+      const nSpokes = isBMW ? 10 : 12;
+      for (let sp = 0; sp < nSpokes; sp++) {
+        const ang = (sp * Math.PI * 2) / nSpokes;
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.018, 0.022), matMap.Car_Rim);
+        spoke.position.set(Math.cos(ang) * 0.115, dir * 0.13, Math.sin(ang) * 0.115);
+        spoke.rotation.y = -ang;
+        wg.add(spoke);
+      }
+      const cal = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.055, 0.13), calMat);
+      cal.position.set(0.115, dir * 0.055, 0.03);
+      wg.add(cal);
+    }
+  }
+
+  // Park BMW M5 (Left Bay) & Mercedes-Benz S-Class (Right Bay) INSIDE the Covered 2-Car Parking Area!
+  // yawRad = Math.PI/2 turns local -X nose toward world -Y (facing the front compound gate!)
+  buildLuxurySedan('BMW',  2.95, 3.60, 0.04, Math.PI / 2);
+  buildLuxurySedan('BENZ', 5.65, 3.60, 0.04, Math.PI / 2);
+
+  // =========================================================================
+  // 5. FULL WESTERN BATHROOM PROVISIONS (All 3 Bathrooms Properly Aligned!)
+  // =========================================================================
+  function addWesternBathroom(cfg) {
+    const { wc, vanity, shower, metalMat, isMaster } = cfg;
+    // A. WESTERN COMMODE (WC): Concealed cistern + dual-flush plate + ceramic bowl + hinged seat/lid + health faucet + tissue roll
+    const [wx, wy, wz, wDir] = wc; // wDir = -1 means back against +X wall, facing -X
+    addPart(0, 'Ceramic_White', wx + wDir * 0.28, wy, wz + 0.20, 0.20, 0.18, 0.20);             // pedestal base
+    addPart(1, 'Ceramic_White', wx + wDir * 0.34, wy, wz + 0.36, 0.21, 0.22, 0.08);             // contoured bowl
+    addPart(1, 'Ceramic_White', wx + wDir * 0.34, wy, wz + 0.44, 0.20, 0.21, 0.025);            // hinged seat ring
+    addPart(0, 'Ceramic_White', wx + wDir * 0.12, wy, wz + 0.62, 0.09, 0.21, 0.24);             // rear tank / cistern
+    addPart(0, metalMat, wx + wDir * 0.02, wy, wz + 1.04, 0.015, 0.11, 0.065);                  // dual-flush push plate
+    // Health Faucet (Hand Bidet Sprayer) + Flexible Chrome Hose + Tissue Holder right beside WC
+    addPart(0, metalMat, wx + wDir * 0.04, wy + 0.36, wz + 0.56, 0.025, 0.025, 0.06);
+    addPart(1, metalMat, wx + wDir * 0.07, wy + 0.36, wz + 0.42, 0.012, 0.012, 0.16);
+    addPart(0, 'Ceramic_White', wx + wDir * 0.08, wy - 0.36, wz + 0.62, 0.05, 0.06, 0.055);     // tissue roll
+    addPart(0, metalMat, wx + wDir * 0.03, wy - 0.36, wz + 0.62, 0.015, 0.08, 0.012);
+
+    // B. FLOATING MARBLE VANITY + VESSEL BASIN + MIXER TAP + BACKLIT ARCHED MIRROR + TOWEL RAIL
+    const [vx, vy, vz] = vanity;
+    addPart(0, 'Dark_Wood', vx, vy, vz + 0.66, 0.52, 0.24, 0.18);                               // floating cabinet
+    addPart(0, 'Statuario_Marble', vx, vy, vz + 0.85, 0.54, 0.26, 0.025);                       // marble countertop
+    addPart(1, 'Ceramic_White', vx, vy - 0.02, vz + 0.87, 0.21, 0.18, 0.13);                    // ceramic vessel basin
+    addPart(1, metalMat, vx, vy + 0.16, vz + 0.87, 0.018, 0.018, 0.24);                         // tall mixer tap
+    addPart(0, metalMat, vx, vy + 0.09, vz + 1.09, 0.018, 0.08, 0.018);                         // spout
+    // Arched Backlit LED Mirror
+    addPart(0, 'LED_Warm_3000K', vx, vy + 0.23, vz + 1.44, 0.42, 0.014, 0.32);
+    addPart(1, 'LED_Warm_3000K', vx, vy + 0.23, vz + 1.76, 0.42, 0.42, 0.014, Math.PI / 2, 0, 0);
+    addPart(0, 'Mirror', vx, vy + 0.21, vz + 1.44, 0.38, 0.012, 0.30);
+    addPart(1, 'Mirror', vx, vy + 0.21, vz + 1.74, 0.38, 0.38, 0.012, Math.PI / 2, 0, 0);
+    // Heated Towel Rail + Folded Linen Towels
+    addPart(0, metalMat, vx + 0.72, vy + 0.20, vz + 1.12, 0.22, 0.03, 0.015);
+    addPart(0, 'Towel_Linen', vx + 0.72, vy + 0.18, vz + 0.96, 0.18, 0.025, 0.18);
+
+    // C. FRAMELESS GLASS WALK-IN RAIN SHOWER + HANDHELD WAND + ILLUMINATED SHAMPOO NICHE
+    const [sx, sy, sz] = shower;
+    addPart(1, metalMat, sx, sy + 0.22, sz + 0.96, 0.018, 0.018, 1.24);                         // chrome/gold riser
+    addPart(0, metalMat, sx, sy + 0.02, sz + 2.18, 0.02, 0.22, 0.02);                           // shower arm
+    addPart(0, metalMat, sx, sy - 0.14, sz + 2.15, 0.18, 0.18, 0.016);                          // overhead rain shower head
+    addPart(0, metalMat, sx + 0.18, sy + 0.20, sz + 1.18, 0.04, 0.03, 0.12);                    // diverter + handheld wand
+    addPart(0, 'Pietra_Grey', sx - 0.35, sy + 0.24, sz + 1.32, 0.28, 0.04, 0.18);               // recessed niche
+    addPart(0, 'LED_Warm_3000K', sx - 0.35, sy + 0.22, sz + 1.48, 0.25, 0.012, 0.01);           // niche LED
+    addPart(0, 'Arch_Glass', sx + 0.56, sy - 0.18, sz + 1.10, 0.012, 0.55, 0.98);               // frameless glass screen
+    if (isMaster) {
+      addPart(0, 'Brushed_Chrome', sx + 0.56, sy - 0.72, sz + 1.10, 0.02, 0.02, 0.98);
+    }
+  }
+
+  // Ground Guest Western Bath (x: 8.0..12.5, y: 17.5..20.5, z: 0.16)
+  addWesternBathroom({
+    wc: [12.35, 18.6, 0.16, -1],
+    vanity: [9.2, 20.12, 0.16],
+    shower: [10.8, 20.12, 0.16],
+    metalMat: 'Brushed_Chrome',
+    isMaster: false,
+  });
+  // First-Floor Master Western Spa Ensuite (x: 1.5..7.0, y: 17.0..20.5, z: 3.61)
+  addWesternBathroom({
+    wc: [6.85, 18.2, 3.61, -1],
+    vanity: [3.6, 20.12, 3.61],
+    shower: [5.2, 20.12, 3.61],
+    metalMat: 'Accent_Metal',
+    isMaster: true,
+  });
+  // First-Floor Kids Western Ensuite (x: 9.0..11.0, y: 18.0..20.5, z: 3.61)
+  addWesternBathroom({
+    wc: [10.85, 19.5, 3.61, -1],
+    vanity: [9.6, 20.12, 3.61],
+    shower: [9.5, 18.8, 3.61],
+    metalMat: 'Brushed_Chrome',
+    isMaster: false,
+  });
+
+  // =========================================================================
+  // 6. ALL BESPOKE INTERIOR WORKS, LIGHTING & ARCHITECTURAL ATTACHMENTS
+  // =========================================================================
+  // Streetlights flanking the front urban road
+  for (const sx of [-4.5, 18.5]) {
+    addPart(1, 'Window_Frame', sx, -1.65, 0.0, 0.07, 0.07, 5.4);
+    addPart(0, 'Window_Frame', sx, -2.15, 5.35, 0.07, 0.55, 0.05);
+    addPart(0, 'Lamp_Warm', sx, -2.55, 5.29, 0.14, 0.22, 0.03);
+  }
+
+  // Statement Foyer Fluted Travertine Wall + Vertical LED Grazers + Walnut Console + Brass Mirror
+  for (let i = 0; i < 12; i++) addPart(0, 'Travertine_Fluted', 8.17, 6.45 + i * 0.17, 1.72, 0.035, 0.06, 1.52);
+  addPart(0, 'LED_Warm_3000K', 8.19, 6.32, 1.72, 0.014, 0.015, 1.50);
+  addPart(0, 'LED_Warm_3000K', 8.19, 8.48, 1.72, 0.014, 0.015, 1.50);
+  addPart(0, 'Dark_Wood', 8.42, 7.40, 0.86, 0.22, 0.72, 0.075);
+  addPart(0, 'Accent_Metal', 8.42, 7.40, 0.78, 0.20, 0.68, 0.01);
+  addPart(1, 'LED_Warm_3000K', 8.21, 7.40, 1.82, 0.48, 0.48, 0.015, 0, Math.PI / 2, 0);
+  addPart(1, 'Accent_Metal', 8.23, 7.40, 1.82, 0.46, 0.46, 0.02, 0, Math.PI / 2, 0);
+  addPart(1, 'Mirror', 8.25, 7.40, 1.82, 0.42, 0.42, 0.01, 0, Math.PI / 2, 0);
+
+  // Staircase Acoustic Oak Slat Gallery + Brass Inlays + Wash Lights + Cascading Chandelier
+  for (let i = 0; i < 24; i++) {
+    const sy = 7.0 + i * 0.46, sz = sy < 12.6 ? 2.1 : 5.4;
+    addPart(0, 'Primary_Wood', 12.35, sy, sz, 0.025, 0.07, 1.65);
+    if (i % 4 === 0) addPart(0, 'Accent_Metal', 12.34, sy + 0.22, sz, 0.012, 0.015, 1.62);
+  }
+  for (let s = 0; s < 5; s++) {
+    addPart(0, 'Window_Frame', 12.34, 7.4 + s * 0.95, 0.75 + s * 0.68, 0.015, 0.05, 0.03);
+    addPart(0, 'LED_Warm_3000K', 12.32, 7.4 + s * 0.95, 0.73 + s * 0.68, 0.012, 0.04, 0.012);
+    addPart(0, 'Window_Frame', 12.34, 13.9 + s * 0.95, 4.2 + s * 0.68, 0.015, 0.05, 0.03);
+    addPart(0, 'LED_Warm_3000K', 12.32, 13.9 + s * 0.95, 4.18 + s * 0.68, 0.012, 0.04, 0.012);
+  }
+  for (const [cx, cy, cz] of [[11.45, 9.6, 5.2], [11.75, 10.1, 4.6], [11.55, 10.6, 5.7], [11.85, 9.8, 4.1], [11.65, 10.3, 4.9]]) {
+    addPart(1, 'Accent_Metal', cx, cy, cz, 0.008, 0.008, 6.78 - cz);
+    addPart(2, 'Lamp_Warm', cx, cy, cz - 0.06, 0.095, 0.095, 0.11);
+    addPart(1, 'Accent_Metal', cx, cy, cz + 0.03, 0.035, 0.035, 0.04);
+  }
+
+  // Layered Magnetic Track Lighting + Dining Brass Ring Chandelier + Wall Sconces
+  function addMagneticTrack(tx, ty, tz, lenX, lenY) {
+    addPart(0, 'Window_Frame', tx, ty, tz, lenX, lenY, 0.022);
+    for (let i = 0; i < 4; i++) {
+      const frac = -0.7 + (1.4 * i) / 3;
+      const lx = lenX > lenY ? tx + frac * lenX : tx;
+      const ly = lenY >= lenX ? ty + frac * lenY : ty;
+      addPart(1, 'Window_Frame', lx, ly, tz - 0.09, 0.032, 0.032, 0.09);
+      addPart(1, 'LED_Warm_3000K', lx, ly, tz - 0.10, 0.024, 0.024, 0.01);
+    }
+  }
+  addMagneticTrack(4.75, 8.2, 3.16, 1.7, 0.03);
+  addMagneticTrack(4.75, 16.5, 3.16, 1.5, 0.03);
+  addMagneticTrack(5.8, 8.6, 6.62, 1.8, 0.03);
+  addMagneticTrack(4.75, 14.5, 6.62, 1.5, 0.03);
+  addPart(1, 'Accent_Metal', 4.75, 13.6, 2.60, 0.015, 0.015, 0.65);
+  addPart(0, 'Accent_Metal', 4.75, 13.6, 2.58, 0.52, 0.52, 0.03);
+  addPart(0, 'LED_Warm_3000K', 4.75, 13.6, 2.55, 0.48, 0.48, 0.015);
+  for (const sy of [7.8, 11.4]) {
+    addPart(1, 'Accent_Metal', 7.86, sy, 1.95, 0.02, 0.02, 0.34);
+    addPart(2, 'Lamp_Warm', 7.82, sy, 2.15, 0.065, 0.065, 0.065);
+  }
+  addPart(0, 'LED_Warm_3000K', 4.75, 6.14, 1.55, 1.65, 0.015, 0.85);
+
+  // Backlit Onyx Kitchen + Fluted Island + Chimney + Faucet + Fridge + Bar Stools + Curtains
+  addPart(0, 'Onyx_Backlit', 4.75, 20.32, 1.32, 2.65, 0.018, 0.36);
+  for (let i = 0; i < 14; i++) addPart(0, 'Primary_Wood', 3.45 + i * 0.18, 16.95, 0.54, 0.045, 0.02, 0.36);
+  addPart(0, 'Accent_Metal', 4.65, 16.92, 0.88, 1.25, 0.015, 0.012);
+  addPart(0, 'Appliance_Steel', 4.6, 17.6, 2.65, 0.16, 0.16, 0.55);
+  addPart(0, 'Appliance_Steel', 4.6, 17.6, 2.02, 0.55, 0.32, 0.08);
+  addPart(0, 'LED_Warm_3000K', 4.6, 17.6, 1.93, 0.45, 0.22, 0.01);
+  addPart(0, 'Appliance_Steel', 2.4, 19.8, 0.96, 0.32, 0.22, 0.02);
+  addPart(1, 'Accent_Metal', 2.4, 20.02, 0.96, 0.02, 0.02, 0.32);
+  addPart(0, 'Accent_Metal', 2.4, 19.94, 1.26, 0.02, 0.10, 0.02);
+  addPart(0, 'Appliance_Steel', 7.35, 19.85, 1.15, 0.44, 0.38, 0.98);
+  addPart(0, 'Matte_Carbon', 7.35, 19.46, 1.15, 0.01, 0.01, 0.96);
+  addPart(1, 'Accent_Metal', 7.26, 19.44, 0.95, 0.014, 0.014, 0.52);
+  addPart(1, 'Accent_Metal', 7.44, 19.44, 0.95, 0.014, 0.014, 0.52);
+  for (const sx of [3.7, 4.6, 5.5]) {
+    addPart(1, 'Window_Frame', sx, 16.55, 0.17, 0.16, 0.16, 0.02);
+    addPart(1, 'Window_Frame', sx, 16.55, 0.19, 0.028, 0.028, 0.50);
+    addPart(0, 'Boucle_Cream', sx, 16.55, 0.72, 0.19, 0.19, 0.045);
+    addPart(0, 'Boucle_Cream', sx, 16.38, 0.86, 0.19, 0.03, 0.12);
+  }
+  function addCurtainSet(cx, cy, cz, span, alongY = true) {
+    addPart(0, 'Main_Wall_Paint', cx, cy, cz + 1.46, alongY ? 0.09 : span, alongY ? span : 0.09, 0.08);
+    addPart(0, 'LED_Warm_3000K', cx, cy, cz + 1.38, alongY ? 0.02 : span * 0.92, alongY ? span * 0.92 : 0.02, 0.01);
+    for (const side of [-0.78, 0.78]) {
+      for (let f = 0; f < 4; f++) {
+        const off = side * span + (f - 1.5) * 0.11;
+        addPart(1, 'Sheer_Curtain', alongY ? cx : cx + off, alongY ? cy + off : cy, cz - 1.42, 0.055, 0.055, 2.82);
+      }
+    }
+  }
+  addCurtainSet(1.68, 9.7, 1.65, 1.55, true);
+  addCurtainSet(1.68, 15.5, 5.10, 1.45, true);
+  addCurtainSet(5.6, 6.22, 5.10, 1.85, false);
+
+  // Master Suite Boucle Headboard + Bedside Pendants + Oak Floor
+  for (let i = 0; i < 14; i++) addPart(0, 'Boucle_Cream', 2.25 + i * 0.34, 16.82, 4.42, 0.15, 0.055, 0.82);
+  addPart(0, 'Accent_Metal', 4.5, 16.76, 5.26, 2.45, 0.02, 0.015);
+  addPart(0, 'LED_Warm_3000K', 4.5, 16.88, 5.28, 2.35, 0.015, 0.015);
+  for (const px of [2.95, 6.05]) {
+    addPart(1, 'Accent_Metal', px, 16.45, 5.15, 0.008, 0.008, 1.52);
+    addPart(2, 'Lamp_Warm', px, 16.45, 5.08, 0.09, 0.09, 0.11);
+  }
+  addPart(0, 'Light_Wood', 4.75, 14.2, 3.625, 3.05, 2.55, 0.006);
+
+  // Resort Roof Terrace Fire-Pit Lounge + Outdoor Bar + String Lights + Solar Array + Downspouts + Grazers + ACs + Fans
+  addPart(0, 'Slate_Deck', 5.0, 6.8, 7.07, 3.4, 3.2, 0.025);
+  addPart(0, 'Boucle_Cream', 3.4, 6.2, 7.36, 0.42, 1.75, 0.22);
+  addPart(0, 'Boucle_Cream', 3.05, 6.2, 7.72, 0.14, 1.75, 0.28);
+  addPart(0, 'Boucle_Cream', 5.0, 7.85, 7.36, 1.45, 0.42, 0.22);
+  addPart(0, 'Boucle_Cream', 5.0, 8.20, 7.72, 1.45, 0.14, 0.28);
+  addPart(0, 'Travertine_Fluted', 5.05, 6.15, 7.34, 0.72, 0.52, 0.22);
+  addPart(0, 'Fire_Ember', 5.05, 6.15, 7.57, 0.42, 0.12, 0.03);
+  addPart(0, 'Pietra_Grey', 7.55, 6.2, 7.62, 0.36, 1.25, 0.52);
+  addPart(0, 'LED_Warm_3000K', 7.16, 6.2, 8.08, 0.02, 1.18, 0.015);
+  for (const by of [5.65, 6.75]) {
+    addPart(1, 'Window_Frame', 6.82, by, 7.10, 0.16, 0.16, 0.02);
+    addPart(1, 'Window_Frame', 6.82, by, 7.12, 0.028, 0.028, 0.58);
+    addPart(0, 'Primary_Wood', 6.82, by, 7.72, 0.18, 0.18, 0.035);
+  }
+  for (let ix = 0; ix < 5; ix++) {
+    for (let iy = 0; iy < 3; iy++) {
+      const bx = 2.6 + ix * 1.1, by = 4.2 + iy * 1.5;
+      addPart(1, 'Window_Frame', bx, by, 9.48, 0.008, 0.008, 0.24);
+      addPart(2, 'Lamp_Warm', bx, by, 9.45, 0.055, 0.055, 0.055);
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const px = 2.6 + i * 1.65;
+    addPart(1, 'Brushed_Chrome', px - 0.55, 16.5, 7.05, 0.03, 0.03, 0.35);
+    addPart(1, 'Brushed_Chrome', px + 0.55, 16.5, 7.05, 0.03, 0.03, 0.35);
+    addPart(1, 'Brushed_Chrome', px - 0.55, 18.2, 7.05, 0.03, 0.03, 0.85);
+    addPart(1, 'Brushed_Chrome', px + 0.55, 18.2, 7.05, 0.03, 0.03, 0.85);
+    addPart(0, 'Brushed_Chrome', px, 17.35, 7.62, 0.72, 0.96, 0.025, 0.28, 0, 0);
+    addPart(0, 'Solar_Glass', px, 17.35, 7.645, 0.68, 0.92, 0.015, 0.28, 0, 0);
+  }
+  for (const [gx, gy, gz] of [[1.55, 1.80, 1.9], [7.75, 1.80, 1.9], [12.35, 1.80, 1.9], [1.55, 1.80, 5.1], [12.35, 1.80, 5.1], [8.55, 5.84, 2.0], [11.05, 5.84, 2.0]]) {
+    addPart(0, 'Window_Frame', gx, gy, gz, 0.055, 0.04, 0.14);
+    addPart(0, 'LED_Warm_3000K', gx, gy, gz + 0.15, 0.048, 0.035, 0.012);
+    addPart(0, 'LED_Warm_3000K', gx, gy, gz - 0.15, 0.048, 0.035, 0.012);
+  }
+  for (const [dx, dy] of [[1.21, 5.95], [12.79, 5.95], [1.21, 20.52], [12.79, 20.52]]) {
+    addPart(1, 'Window_Frame', dx, dy, 0.15, 0.045, 0.045, 7.15);
+    for (const bz of [1.2, 3.2, 5.2, 6.8]) addPart(0, 'Brushed_Chrome', dx, dy, bz, 0.06, 0.06, 0.03);
+  }
+  for (const [ay, az] of [[11.4, 2.2], [11.4, 5.4], [17.4, 5.4]]) {
+    addPart(0, 'AC_White', 12.78, ay, az, 0.16, 0.42, 0.28);
+    addPart(1, 'Matte_Carbon', 12.95, ay - 0.1, az, 0.18, 0.18, 0.02, 0, Math.PI / 2, 0);
+  }
+  for (const [ax, ay, az] of [[4.8, 6.18, 2.85], [10.2, 13.68, 2.85], [5.8, 6.18, 6.25], [4.6, 11.72, 6.25], [10.2, 13.68, 6.25]]) {
+    addPart(0, 'AC_White', ax, ay, az, 0.48, 0.11, 0.14);
+    addPart(0, 'Matte_Carbon', ax, ay + 0.10, az - 0.07, 0.44, 0.015, 0.02);
+    addPart(0, 'LED_Warm_3000K', ax + 0.35, ay + 0.115, az, 0.025, 0.006, 0.012);
+  }
+  const ceilingFans = [];
+  for (const [fx, fy, fz] of [[4.75, 9.75, 3.06], [10.25, 15.5, 3.06], [6.1, 9.0, 6.50], [4.75, 14.8, 6.50], [10.25, 15.5, 6.50]]) {
+    const fanGroup = new THREE.Group();
+    fanGroup.position.set(fx, fy, fz);
+    fanGroup.userData.zLevel = fz;
+    houseRoot.add(fanGroup);
+    allHouseMeshes.push(fanGroup);
+    addPart(1, 'Accent_Metal', 0, 0, 0, 0.025, 0.025, 0.24, 0, 0, 0, fanGroup);
+    addPart(1, 'Accent_Metal', 0, 0, -0.05, 0.14, 0.14, 0.07, 0, 0, 0, fanGroup);
+    addPart(2, 'Lamp_Warm', 0, 0, -0.07, 0.09, 0.09, 0.04, 0, 0, 0, fanGroup);
+    const blades = new THREE.Group();
+    blades.position.set(0, 0, -0.02);
+    fanGroup.add(blades);
+    for (let b = 0; b < 3; b++) {
+      const bladeWrap = new THREE.Group();
+      bladeWrap.rotation.z = (b * Math.PI * 2) / 3;
+      addPart(0, 'Primary_Wood', 0.36, 0, 0, 0.28, 0.065, 0.01, 0.08, 0, 0, bladeWrap);
+      blades.add(bladeWrap);
+    }
+    ceilingFans.push(blades);
+  }
+
+  // Lighting rig (balanced warm interior + car porch downlights + twilight sun)
+  const hemiLight = new THREE.HemisphereLight(0x9ac4ff, 0x3a3228, 0.78);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xffb570, 1.9);
+  sunLight.position.set(-22, 24, 28);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.near = 2;
+  sunLight.shadow.camera.far = 95;
+  const d = 26;
+  sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+  sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+  sunLight.shadow.bias = -0.0005;
+  scene.add(sunLight);
+
+  const warmLights = [];
+  const lightCoords = [
+    [4.3, 3.6, 2.85, 1.45, 12],   // Car Parking Bay (illuminates BMW M5 & Mercedes-Benz!)
+    [4.5, 9.5, 2.9, 1.35, 14],    // Living
+    [4.6, 17.0, 2.9, 1.35, 14],   // Kitchen
+    [9.8, 9.2, 2.9, 1.15, 11],    // Foyer/Stair
+    [11.6, 10.2, 5.2, 1.1, 10],   // Stair Chandelier
+    [10.2, 15.5, 2.9, 1.1, 11],   // Guest Suite
+    [10.4, 19.2, 2.8, 1.15, 9],   // Ground Western Bath
+    [6.2, 8.8, 6.4, 1.35, 14],    // Lounge
+    [4.5, 14.5, 6.4, 1.25, 12],   // Master
+    [4.5, 19.0, 6.3, 1.2, 9],     // Master Western Spa Bath
+    [10.2, 15.5, 6.4, 1.1, 11],   // Kids Room
+    [9.8, 4.0, 3.0, 1.25, 12],    // Porch
+    [5.0, 6.2, 8.8, 1.35, 13],    // Roof Pergola & Fire-pit
+  ];
+  for (const [x, y, z, inten, dist] of lightCoords) {
+    const pl = new THREE.PointLight(0xffcf91, inten, dist, 1.6);
+    pl.position.copy(b2t(x, y, z));
+    scene.add(pl);
+    warmLights.push({ light: pl, base: inten });
+  }
+
+  const TIME_PRESETS = {
+    DAY:     { top: 0x3b82c4, mid: 0x8bc2ee, hor: 0xdfeffc, fog: 0xaed2ee, sunC: 0xfff7ea, sunI: 2.45, sunP: [-18, 36, 22], hemiI: 1.05, warmK: 0.30, emK: 0.45, exp: 1.02 },
+    EVENING: { top: 0x101d38, mid: 0x263f6b, hor: 0xd98a5b, fog: 0x233554, sunC: 0xffa65c, sunI: 1.50, sunP: [-26, 15, 24], hemiI: 0.68, warmK: 1.22, emK: 1.28, exp: 1.08 },
+    NIGHT:   { top: 0x050914, mid: 0x0c162c, hor: 0x1e2942, fog: 0x0b1224, sunC: 0x7ea2ff, sunI: 0.35, sunP: [-20, 22, 20], hemiI: 0.34, warmK: 1.72, emK: 1.65, exp: 1.18 },
+  };
+
+  scene.fog = new THREE.FogExp2(TIME_PRESETS.EVENING.fog, 0.0068);
+  let targetTimePreset = TIME_PRESETS.EVENING;
+  const curTop = new THREE.Color(TIME_PRESETS.EVENING.top);
+  const curMid = new THREE.Color(TIME_PRESETS.EVENING.mid);
+  const curHor = new THREE.Color(TIME_PRESETS.EVENING.hor);
+  const curFog = new THREE.Color(TIME_PRESETS.EVENING.fog);
+  const curSunCol = new THREE.Color(TIME_PRESETS.EVENING.sunC);
+  const curSunPos = new THREE.Vector3(...TIME_PRESETS.EVENING.sunP);
+  let curWarmK = TIME_PRESETS.EVENING.warmK;
+  let curEmK = TIME_PRESETS.EVENING.emK;
+
+  function setTimeOfDay(mode, instant = false) {
+    const p = TIME_PRESETS[mode];
+    targetTimePreset = p;
+    if (instant) {
+      curTop.setHex(p.top); curMid.setHex(p.mid); curHor.setHex(p.hor); curFog.setHex(p.fog);
+      updateSkyCanvas(curTop, curMid, curHor);
+      scene.fog.color.copy(curFog);
+      curSunCol.setHex(p.sunC); sunLight.color.copy(curSunCol);
+      sunLight.intensity = p.sunI;
+      curSunPos.set(...p.sunP); sunLight.position.copy(curSunPos);
+      hemiLight.intensity = p.hemiI; renderer.toneMappingExposure = p.exp;
+      curWarmK = p.warmK; curEmK = p.emK;
+      for (const w of warmLights) w.light.intensity = w.base * curWarmK;
+      for (const e of emissiveMats) e.mat.emissiveIntensity = e.base * curEmK;
+    }
+    ['Day', 'Evening', 'Night'].forEach(k => {
+      document.getElementById('btn' + k).classList.toggle('pill-active', k.toUpperCase() === mode);
+    });
+  }
+  setTimeOfDay('EVENING', true);
+
+  // 30-Color Exterior & Interior Studio
+  const EXTERIOR_MATS = new Set(['Main_Wall_Paint', 'Soft_Wall_Paint', 'Facade_Cladding', 'Stone_Trim', 'Window_Frame', 'Porch_Paver']);
+  const INTERIOR_MATS = new Set(['Primary_Wood', 'Light_Wood', 'Dark_Wood', 'Accent_Metal', 'Accent_Living', 'Accent_Master', 'Accent_Guest', 'Accent_Kids', 'Accent_Fabric']);
+
+  let paintScope = 'both';
+  const targetMatColors = {};
+  const paintTargetLabel = document.getElementById('paintTargetLabel');
+
+  function setTheme(themeName) {
+    const t = HOUSE_DATA.themes[themeName];
+    if (!t) return;
+    for (const [mname, rgb] of Object.entries(t)) {
+      if (!matMap[mname]) continue;
+      if (paintScope === 'exterior' && !EXTERIOR_MATS.has(mname)) continue;
+      if (paintScope === 'interior' && !INTERIOR_MATS.has(mname)) continue;
+      targetMatColors[mname] = new THREE.Color(rgb[0], rgb[1], rgb[2]);
+    }
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+      btn.classList.toggle('pill-active', btn.dataset.theme === themeName);
+    });
+  }
+
+  document.querySelectorAll('.scope-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      paintScope = btn.dataset.scope;
+      document.querySelectorAll('.scope-btn').forEach(b => {
+        b.classList.toggle('tab-active', b === btn);
+        b.classList.toggle('text-slate-300', b !== btn);
+      });
+      paintTargetLabel.textContent =
+        paintScope === 'both' ? 'Both' : (paintScope === 'exterior' ? 'Exterior' : 'Interior');
+    });
+  });
+
+  // 13 Areas — One-by-One Guided Showcase
+  const AREAS = [
+    {
+      name: 'Front Elevation & Luxury Facade',
+      floor: 'Exterior',
+      desc: 'Aligned travertine & bronze duplex with BMW M5 & Mercedes-Benz parked inside the covered 2-car bay.',
+      p1: [-8.5, -14.8, 5.5], t1: [7.2, 6.8, 3.6],
+      p2: [16.5, -13.2, 4.8], t2: [7.2, 7.2, 3.6],
+    },
+    {
+      name: 'BMW M5 & Mercedes-Benz Parking Bay',
+      floor: 'Covered Car Porch',
+      desc: 'Mineral-grey BMW M5 (kidney grille, Angel Eyes) & Pearl-white Mercedes-Benz S-Class parked side by side inside.',
+      p1: [1.6, -2.2, 1.55],   t1: [4.3, 3.5, 0.85],
+      p2: [7.4, -2.0, 1.65],   t2: [4.3, 3.6, 0.85],
+    },
+    {
+      name: 'Statement Entrance Foyer (Open Door)',
+      floor: 'Ground Floor',
+      desc: 'Open hinged teak entry door, fluted travertine feature wall with LED grazers, walnut console & brass mirror.',
+      p1: [10.0, 4.4, 1.85],   t1: [9.0, 7.8, 1.6],
+      p2: [9.8, 8.8, 1.85],    t2: [8.2, 7.4, 1.55],
+    },
+    {
+      name: 'Designer Living Room',
+      floor: 'Ground Floor',
+      desc: 'Magnetic track lights, backlit TV cove, brass sconces, sheer ripple-fold curtains & rotating ceiling fan.',
+      p1: [2.2, 6.8, 2.0],     t1: [5.4, 11.0, 1.4],
+      p2: [6.8, 7.8, 1.95],    t2: [2.4, 9.8, 1.5],
+    },
+    {
+      name: 'Dining & Onyx Modular Kitchen',
+      floor: 'Ground Floor',
+      desc: 'Backlit veined onyx backsplash, fluted island with brass pulls, chimney hood, brass faucet & boucl\u00e9 bar stools.',
+      p1: [6.6, 13.4, 2.0],    t1: [4.3, 18.6, 1.25],
+      p2: [2.5, 14.8, 1.95],   t2: [5.4, 18.8, 1.25],
+    },
+    {
+      name: 'Guest Suite (Open Door)',
+      floor: 'Ground Floor',
+      desc: 'Open-door guest suite with rotating ceiling fan, split AC, designer accent wall & direct Western bath access.',
+      p1: [8.6, 13.9, 1.95],   t1: [11.0, 16.8, 1.2],
+      p2: [10.8, 14.2, 1.9],   t2: [9.5, 17.6, 1.2],
+    },
+    {
+      name: 'Western Spa Bathroom Provision',
+      floor: 'Ground Western Bath',
+      desc: 'Western ceramic commode with dual-flush plate & health faucet, marble vessel vanity, arched LED mirror & rain shower.',
+      p1: [8.5, 17.9, 1.75],   t1: [11.4, 19.4, 1.1],
+      p2: [11.6, 17.9, 1.75],  t2: [9.4, 20.0, 1.2],
+    },
+    {
+      name: 'Staircase Gallery (G \u2192 1F)',
+      floor: 'Ground \u2192 1st Floor',
+      desc: 'Acoustic oak slat gallery wall with brass inlays, step LEDs & cascading blown-glass chandelier in stair void.',
+      p1: [10.1, 6.6, 1.85],   t1: [11.9, 10.8, 3.6],
+      p2: [11.4, 11.0, 4.9],   t2: [11.6, 10.2, 4.7],
+    },
+    {
+      name: 'First Floor Family Lounge',
+      floor: 'First Floor',
+      desc: 'Magnetic track lighting, sheer balcony curtains, rotating ceiling fan & open hinged doors to Master & Kids wings.',
+      p1: [10.4, 6.2, 5.4],    t1: [4.4, 9.6, 4.7],
+      p2: [7.6, 10.6, 5.35],   t2: [4.0, 7.6, 4.65],
+    },
+    {
+      name: 'Front Architectural Balcony',
+      floor: 'First Floor',
+      desc: 'Cantilevered sit-out with frameless glass railing, vertical teak privacy screen, up-down grazers & planters.',
+      p1: [11.8, 2.4, 5.3],    t1: [4.2, 3.4, 4.6],
+      p2: [2.6, 2.4, 5.3],     t2: [9.2, 3.8, 4.6],
+    },
+    {
+      name: 'Master Suite & Western Spa Ensuite',
+      floor: 'First Floor',
+      desc: 'Boucl\u00e9 headboard, bedside pendants, oak floor & open door to gold-fixture Western spa bath with lit shower niche.',
+      p1: [2.1, 12.1, 5.4],    t1: [4.8, 16.9, 4.7],
+      p2: [2.6, 17.5, 5.2],    t2: [5.4, 19.6, 4.65],
+    },
+    {
+      name: 'Kids Suite & Upper Staircase',
+      floor: '1st Floor \u2192 Roof',
+      desc: 'Open-door kids suite with Western ensuite & Flight 2 floating staircase ascending into the roof mumty.',
+      p1: [8.8, 13.8, 5.35],   t1: [11.2, 16.6, 4.6],
+      p2: [11.4, 17.5, 8.2],   t2: [9.4, 19.0, 8.0],
+    },
+    {
+      name: 'Resort Roof Terrace & Fire-Pit',
+      floor: 'Roof Level',
+      desc: 'Slate deck, boucl\u00e9 lounge pit with glowing fire-pit table, stone outdoor bar, pergola string lights & solar array.',
+      p1: [8.8, 3.6, 8.9],     t1: [5.0, 6.6, 7.8],
+      p2: [-11.5, -14.0, 12.8], t2: [7.0, 10.0, 4.8],
+    },
+  ];
+
+  let isPlaying = true;
+  let currentAreaIdx = 0;
+  let tourProgress = 0;
+  const AREA_DURATION_SEC = 5.4;
+  let camPos = b2t(...AREAS[0].p1);
+  let camTarget = b2t(...AREAS[0].t1);
+  const dispPos = camPos.clone();
+  const dispTarget = camTarget.clone();
+
+  const areaBadge = document.getElementById('areaBadge');
+  const areaTitle = document.getElementById('areaTitle');
+  const areaDesc = document.getElementById('areaDesc');
+  const areaProgress = document.getElementById('areaProgress');
+  const btnPlay = document.getElementById('btnPlay');
+  const tourSlider = document.getElementById('tourSlider');
+  const frameText = document.getElementById('frameText');
+  const statusLabel = document.getElementById('statusLabel');
+
+  function updateAreaHUD(idx, localFrac = 0) {
+    const a = AREAS[idx];
+    if (!a) return;
+    currentAreaIdx = idx;
+    areaBadge.textContent = `Area ${idx + 1} / ${AREAS.length} \u2022 ${a.floor}`;
+    areaTitle.textContent = a.name;
+    areaDesc.textContent = a.desc;
+    areaProgress.style.width = `${Math.round(localFrac * 100)}%`;
+    frameText.textContent = `${idx + 1} / ${AREAS.length}`;
+    document.querySelectorAll('.cam-btn').forEach(b => {
+      b.classList.toggle('pill-active', parseInt(b.dataset.area, 10) === idx);
+    });
+  }
+
+  function sampleOneByOne(prog) {
+    const total = AREAS.length;
+    const wrapped = ((prog % total) + total) % total;
+    const idx = Math.floor(wrapped);
+    const localT = wrapped - idx;
+    const a = AREAS[idx];
+    const ease = 0.5 - 0.5 * Math.cos(Math.PI * localT);
+    camPos.lerpVectors(b2t(...a.p1), b2t(...a.p2), ease);
+    camTarget.lerpVectors(b2t(...a.t1), b2t(...a.t2), ease);
+    updateAreaHUD(idx, localT);
+  }
+
+  function jumpToArea(idx, keepPlaying = false) {
+    const safeIdx = ((idx % AREAS.length) + AREAS.length) % AREAS.length;
+    tourProgress = safeIdx;
+    isPlaying = keepPlaying;
+    updatePlayBtn();
+    sampleOneByOne(tourProgress);
+    tourSlider.value = Math.round((tourProgress / AREAS.length) * 1299);
+    const btn = document.querySelector(`.cam-btn[data-area="${safeIdx}"]`);
+    if (btn && btn.scrollIntoView) btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
+
+  let dragging = false, panMode = false, lastX = 0, lastY = 0;
+  const dom = renderer.domElement;
+  function stopTourForManual() { if (isPlaying) { isPlaying = false; updatePlayBtn(); } }
+
+  dom.addEventListener('pointerdown', (e) => {
+    dragging = true; panMode = (e.button === 2 || e.shiftKey);
+    lastX = e.clientX; lastY = e.clientY; stopTourForManual();
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+  dom.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    const offset = camPos.clone().sub(camTarget);
+    if (panMode) {
+      const dist = Math.max(2, offset.length());
+      const right = new THREE.Vector3().crossVectors(camera.getWorldDirection(new THREE.Vector3()), camera.up).normalize();
+      const up = camera.up.clone().normalize();
+      const move = right.multiplyScalar(-dx * dist * 0.0014).add(up.multiplyScalar(dy * dist * 0.0014));
+      camPos.add(move); camTarget.add(move);
+    } else {
+      const sph = new THREE.Spherical().setFromVector3(offset);
+      sph.theta -= dx * 0.0065;
+      sph.phi = Math.max(0.08, Math.min(Math.PI - 0.08, sph.phi - dy * 0.0065));
+      offset.setFromSpherical(sph);
+      camPos.copy(camTarget).add(offset);
+    }
+  });
+
+  dom.addEventListener('wheel', (e) => {
+    e.preventDefault(); stopTourForManual();
+    const offset = camPos.clone().sub(camTarget);
+    offset.setLength(Math.max(1.2, Math.min(80, offset.length() * (e.deltaY > 0 ? 1.1 : 0.9))));
+    camPos.copy(camTarget).add(offset);
+  }, { passive: false });
+
+  const keysDown = {};
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === ' ') { e.preventDefault(); isPlaying = !isPlaying; updatePlayBtn(); return; }
+    if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      keysDown[k] = true; stopTourForManual();
+    }
+  });
+  window.addEventListener('keyup', (e) => { delete keysDown[e.key.toLowerCase()]; });
+
+  function updatePlayBtn() {
+    btnPlay.textContent = isPlaying ? 'Pause Tour' : 'Play Tour';
+    btnPlay.classList.toggle('pill-active', isPlaying);
+    statusLabel.textContent = isPlaying
+      ? 'Auto One-by-One Tour \u2022 Drag to explore'
+      : 'Free 3D View \u2022 Drag, Scroll, WASD';
+  }
+
+  btnPlay.addEventListener('click', () => { isPlaying = !isPlaying; updatePlayBtn(); });
+  document.getElementById('btnPrevArea').addEventListener('click', () => jumpToArea(currentAreaIdx - 1, false));
+  document.getElementById('btnNextArea').addEventListener('click', () => jumpToArea(currentAreaIdx + 1, false));
+
+  tourSlider.addEventListener('input', () => {
+    tourProgress = (parseFloat(tourSlider.value) / 1299) * AREAS.length;
+    isPlaying = false; updatePlayBtn(); sampleOneByOne(tourProgress);
+  });
+
+  document.getElementById('btnDay').addEventListener('click', () => setTimeOfDay('DAY'));
+  document.getElementById('btnEvening').addEventListener('click', () => setTimeOfDay('EVENING'));
+  document.getElementById('btnNight').addEventListener('click', () => setTimeOfDay('NIGHT'));
+
+  // Hinged Open/Close Doors toggle
+  const btnDoors = document.getElementById('btnDoors');
+  btnDoors.addEventListener('click', () => {
+    doorsOpen = !doorsOpen;
+    btnDoors.textContent = doorsOpen ? 'Doors: Open' : 'Doors: Closed';
+    btnDoors.classList.toggle('pill-active', doorsOpen);
+  });
+
+  let activeFloor = 'all', roofCutaway = false;
+  function applyFloorVisibility() {
+    for (const m of allHouseMeshes) {
+      const z = m.userData.zLevel || 0;
+      if (activeFloor === 'ground') m.visible = z < 3.35;
+      else if (activeFloor === 'first') m.visible = z < 6.80;
+      else m.visible = roofCutaway ? (z < 6.85) : true;
+    }
+  }
+
+  document.querySelectorAll('.floor-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeFloor = btn.dataset.floor;
+      if (activeFloor !== 'all') { roofCutaway = false; document.getElementById('btnCutaway').classList.remove('pill-active'); }
+      document.querySelectorAll('.floor-btn').forEach(b => b.classList.toggle('pill-active', b === btn));
+      applyFloorVisibility();
+    });
+  });
+
+  document.getElementById('btnCutaway').addEventListener('click', (e) => {
+    roofCutaway = !roofCutaway; activeFloor = 'all';
+    document.querySelectorAll('.floor-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.floor === 'all'));
+    e.currentTarget.classList.toggle('pill-active', roofCutaway);
+    applyFloorVisibility();
+  });
+
+  const paintPanel = document.getElementById('paintPanel');
+  document.getElementById('btnTogglePaint').addEventListener('click', () => paintPanel.classList.toggle('hidden'));
+  document.querySelectorAll('.theme-btn').forEach(btn => btn.addEventListener('click', () => setTheme(btn.dataset.theme)));
+  document.querySelectorAll('.cam-btn').forEach(btn => btn.addEventListener('click', () => jumpToArea(parseInt(btn.dataset.area, 10), false)));
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  let prevTime = performance.now();
+  const tmpTop = new THREE.Color(), tmpMid = new THREE.Color(), tmpHor = new THREE.Color(), tmpFog = new THREE.Color();
+  const tmpSunCol = new THREE.Color(), tmpSunPos = new THREE.Vector3();
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - prevTime) / 1000);
+    prevTime = now;
+
+    // Rotating ceiling fans
+    for (const blades of ceilingFans) blades.rotation.z += dt * 3.8;
+
+    // Smoothly swing all 9 hinged doors open/closed
+    const doorSmooth = 1 - Math.exp(-6.5 * dt);
+    for (const dObj of hingedDoors) {
+      const targetAng = doorsOpen ? dObj.openAngle : 0;
+      dObj.pivot.rotation.z += (targetAng - dObj.pivot.rotation.z) * doorSmooth;
+    }
+
+    if (isPlaying) {
+      tourProgress += dt / AREA_DURATION_SEC;
+      if (tourProgress >= AREAS.length) tourProgress -= AREAS.length;
+      tourSlider.value = Math.round((tourProgress / AREAS.length) * 1299);
+      sampleOneByOne(tourProgress);
+    } else {
+      const spd = 6.5 * dt;
+      const fwd = camTarget.clone().sub(camPos).normalize();
+      const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+      const move = new THREE.Vector3();
+      if (keysDown['w'] || keysDown['arrowup']) move.addScaledVector(fwd, spd);
+      if (keysDown['s'] || keysDown['arrowdown']) move.addScaledVector(fwd, -spd);
+      if (keysDown['d'] || keysDown['arrowright']) move.addScaledVector(right, spd);
+      if (keysDown['a'] || keysDown['arrowleft']) move.addScaledVector(right, -spd);
+      if (keysDown['e']) move.y += spd;
+      if (keysDown['q']) move.y -= spd;
+      if (move.lengthSq() > 0) { camPos.add(move); camTarget.add(move); }
+    }
+
+    const camSmooth = 1 - Math.exp(-(dragging ? 16.0 : 3.4) * dt);
+    dispPos.lerp(camPos, camSmooth);
+    dispTarget.lerp(camTarget, camSmooth);
+
+    const envSmooth = 1 - Math.exp(-4.5 * dt);
+    tmpTop.setHex(targetTimePreset.top); tmpMid.setHex(targetTimePreset.mid);
+    tmpHor.setHex(targetTimePreset.hor); tmpFog.setHex(targetTimePreset.fog);
+    const skyDirty = Math.abs(curTop.r - tmpTop.r) > 0.002 || Math.abs(curHor.r - tmpHor.r) > 0.002;
+    curTop.lerp(tmpTop, envSmooth); curMid.lerp(tmpMid, envSmooth);
+    curHor.lerp(tmpHor, envSmooth); curFog.lerp(tmpFog, envSmooth);
+    if (skyDirty) updateSkyCanvas(curTop, curMid, curHor);
+    scene.fog.color.copy(curFog);
+
+    tmpSunCol.setHex(targetTimePreset.sunC);
+    curSunCol.lerp(tmpSunCol, envSmooth);
+    sunLight.color.copy(curSunCol);
+    sunLight.intensity += (targetTimePreset.sunI - sunLight.intensity) * envSmooth;
+    tmpSunPos.set(...targetTimePreset.sunP);
+    curSunPos.lerp(tmpSunPos, envSmooth);
+    sunLight.position.copy(curSunPos);
+    hemiLight.intensity += (targetTimePreset.hemiI - hemiLight.intensity) * envSmooth;
+    renderer.toneMappingExposure += (targetTimePreset.exp - renderer.toneMappingExposure) * envSmooth;
+    curWarmK += (targetTimePreset.warmK - curWarmK) * envSmooth;
+    curEmK += (targetTimePreset.emK - curEmK) * envSmooth;
+    for (const w of warmLights) w.light.intensity = w.base * curWarmK;
+    for (const e of emissiveMats) e.mat.emissiveIntensity = e.base * curEmK;
+
+    const paintSmooth = 1 - Math.exp(-6.0 * dt);
+    for (const [mname, tgtCol] of Object.entries(targetMatColors)) {
+      if (matMap[mname]) matMap[mname].color.lerp(tgtCol, paintSmooth);
+    }
+
+    camera.position.copy(dispPos);
+    camera.lookAt(dispTarget);
+    renderer.render(scene, camera);
+  }
+
+  sampleOneByOne(0);
+  dispPos.copy(camPos);
+  dispTarget.copy(camTarget);
+  requestAnimationFrame(animate);
+});
+</script>
+</body>
+</html>
